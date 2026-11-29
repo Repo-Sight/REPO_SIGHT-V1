@@ -115,7 +115,10 @@ async function fetchSource({ parsed, srcDir, githubToken, signal }) {
   return { branch: meta.defaultBranch, isPrivate: meta.isPrivate, commit: info.commit ?? null };
 }
 
-async function runPipeline({ parsed, srcDir, reportPath, scanId, supabase, user, coverageReport, githubToken, signal, startedAt }) {
+async function runPipeline({
+  parsed, srcDir, reportPath, scanId, supabase, user, coverageReport, githubToken, signal, startedAt,
+  overallMs = OVERALL_TIMEOUT_MS, emitEvent = true,
+}) {
   const source = await fetchSource({ parsed, srcDir, githubToken, signal });
 
   if (!source) {
@@ -132,7 +135,7 @@ async function runPipeline({ parsed, srcDir, reportPath, scanId, supabase, user,
 
   // Whatever the download took is gone; the analyser gets the rest (minus a reserve), or the scan is
   // reported as timed out when too little is left to analyze anything meaningful.
-  const computed = engineBudgetMs(Date.now() - startedAt, OVERALL_TIMEOUT_MS);
+  const computed = engineBudgetMs(Date.now() - startedAt, overallMs);
   if (computed === null) {
     throw new PipelineTimeoutError("No time left to analyze after downloading the repository");
   }
@@ -261,13 +264,17 @@ async function runPipeline({ parsed, srcDir, reportPath, scanId, supabase, user,
     await recordRepoLatest(supabase, { repo: repoKey(parsed.owner, parsed.repo), scanId, payload });
   }
 
-  // Phase 0 baseline event. Never throws. The repo name is stored for PUBLIC repos only.
-  await recordEvent(supabase, {
-    name: "scan_completed",
-    userId: user?.id ?? null,
-    repo: isPrivate ? null : repoKey(parsed.owner, parsed.repo),
-    meta: { kind: "repo", visibility: isPrivate ? "private" : "public", ...(partial ? { partial: true } : {}) },
-  });
+  // Phase 0 baseline event. Never throws. The repo name is stored for PUBLIC repos only. The weekly
+  // rescan (runPublicScan below) passes emitEvent: false: it is not a visitor scan and must not
+  // inflate the retention baseline.
+  if (emitEvent) {
+    await recordEvent(supabase, {
+      name: "scan_completed",
+      userId: user?.id ?? null,
+      repo: isPrivate ? null : repoKey(parsed.owner, parsed.repo),
+      meta: { kind: "repo", visibility: isPrivate ? "private" : "public", ...(partial ? { partial: true } : {}) },
+    });
+  }
 
   return { status: 200, body: { scanId } };
 }
@@ -335,6 +342,52 @@ function classifyError(err) {
 
   const status = tooLarge ? 413 : badCoverage ? 400 : 500;
   return { status, body: { error: message } };
+}
+
+// Weekly rescan (V3 item 6, api/_lib/digest.js): scan one PUBLIC repo exactly like an anonymous
+// visitor would, through the same pipeline, so the live badge and scorecard (repo_latest) follow it.
+// It records no scan_completed event and no per-user history. `overallMs` is the time this scan may
+// take (at most OVERALL_TIMEOUT_MS). Never throws.
+//   -> { ok: true, scanId } | { ok: false, reason: "not_found" | "too_large" | "timeout" |
+//      "unsupported" | "rate_limited" | "error" }
+export async function runPublicScan({ owner, repo, supabase, overallMs = OVERALL_TIMEOUT_MS }) {
+  const budget = Math.min(overallMs, OVERALL_TIMEOUT_MS);
+  await cleanStaleTmpDirs();
+  const scanId = randomUUID();
+  const workDir = join("/tmp", `scan-${scanId}`);
+  const srcDir = join(workDir, "src");
+  const reportPath = join(workDir, "report.json");
+  const controller = new AbortController();
+  let pipelinePromise = null;
+  try {
+    await mkdir(srcDir, { recursive: true });
+    pipelinePromise = runPipeline({
+      parsed: { owner, repo }, srcDir, reportPath, scanId, supabase, user: null,
+      coverageReport: undefined, githubToken: undefined,
+      signal: controller.signal, startedAt: Date.now(), overallMs: budget, emitEvent: false,
+    });
+    const result = await withDeadline(pipelinePromise, budget, controller);
+    if (result.status === 200) return { ok: true, scanId };
+    if (result.status === 404) return { ok: false, reason: "not_found" };
+    if (result.status === 400) return { ok: false, reason: "unsupported" };
+    return { ok: false, reason: "error" };
+  } catch (err) {
+    const { status } = classifyError(err);
+    console.error("Public rescan failed:", err?.name || "error");
+    if (status === 429) return { ok: false, reason: "rate_limited" };
+    if (status === 413) return { ok: false, reason: "too_large" };
+    if (status === 404 || status === 401 || status === 403) return { ok: false, reason: "not_found" };
+    const timedOut = err instanceof PipelineTimeoutError || err?.name === "AbortError" || err?.code === "ETIMEDOUT" || err?.killed;
+    return { ok: false, reason: timedOut ? "timeout" : "error" };
+  } finally {
+    if (pipelinePromise) {
+      await Promise.race([
+        pipelinePromise.catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 3000).unref?.()),
+      ]);
+    }
+    await rm(workDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }).catch(() => {});
+  }
 }
 
 export default async function handler(req, res) {
