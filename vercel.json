@@ -57,7 +57,8 @@
       "maxDuration": 25
     },
     "api/keepalive.js": {
-      "maxDuration": 10
+      "includeFiles": "backend/bin/**",
+      "maxDuration": 60
     }
   }
 }
