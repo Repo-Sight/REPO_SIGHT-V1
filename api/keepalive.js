@@ -10,9 +10,16 @@
 //
 // Auth: if CRON_SECRET is set in Vercel env, Vercel sends it as
 // "Authorization: Bearer <secret>" on cron calls and we require it.
-// If CRON_SECRET is not set the endpoint is still harmless (read-only,
+// If CRON_SECRET is not set the keepalive part is still harmless (read-only,
 // returns no data), it just is not access-restricted.
+//
+// V3 item 6: the same daily run also does the weekly rescan + alert/digest emails
+// (api/_lib/digest.js). It lives here on purpose: Vercel Hobby allows 12 functions per
+// deployment (11 are in use) and one cron run a day, so one function and one cron entry
+// do both jobs. The digest part REQUIRES CRON_SECRET (it sends email and runs scans):
+// without it that part is skipped. A digest problem never fails the keepalive.
 import { getSupabase } from "./_lib/supabase.js";
+import { runDigestTick } from "./_lib/digest.js";
 
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -32,7 +39,17 @@ export default async function handler(req, res) {
     const storage = await supabase.storage.from("scans").list("", { limit: 1 });
     if (storage.error) throw storage.error;
 
-    res.status(200).json({ ok: true });
+    // The keepalive is done; the rest is best-effort and answers with counts only.
+    let digest = { skipped: "no_cron_secret" };
+    if (secret) {
+      try {
+        digest = await runDigestTick();
+      } catch (err) {
+        console.error("digest tick failed:", err?.code || err?.message || "error");
+        digest = { skipped: "error" };
+      }
+    }
+    res.status(200).json(secret ? { ok: true, digest } : { ok: true });
   } catch (err) {
     console.error("keepalive failed:", err);
     res.status(500).json({ ok: false });
