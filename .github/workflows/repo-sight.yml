@@ -1,0 +1,21 @@
+# REPO-SIGHT on its own pull requests: the Action eats its own food (and is the live test of
+# action.yml before a release). Non-blocking: findings never fail it, and neither does a comment problem.
+name: REPO-SIGHT score
+
+on:
+  pull_request:
+    branches: [main, Version3]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./
