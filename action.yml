@@ -1,0 +1,76 @@
+name: REPO-SIGHT code health
+description: "Shows how a pull request changes your code health score, with the new findings. Runs on your runner; no code is uploaded."
+author: Ronak Arora
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  path:
+    description: Directory to scan, relative to the repository root.
+    required: false
+    default: "."
+  base:
+    description: Commit, branch or tag to compare with. Default is the pull request's base (or the commit before a push).
+    required: false
+    default: ""
+  comment:
+    description: Post (and keep updating) one comment on the pull request. Needs "pull-requests: write". Never posted for pull requests from forks.
+    required: false
+    default: "true"
+  max-findings:
+    description: How many new findings the comment lists.
+    required: false
+    default: "10"
+  sarif:
+    description: Write a SARIF 2.1.0 file (path in the sarif-path output).
+    required: false
+    default: "true"
+  upload-sarif:
+    description: Upload the SARIF file to GitHub code scanning. Needs "security-events: write"; on private repositories it needs GitHub code scanning to be available.
+    required: false
+    default: "false"
+  github-token:
+    description: Token used to post the comment. The default is enough when the job has "pull-requests: write".
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  score:
+    description: Code health score, 0 to 100.
+    value: ${{ steps.scan.outputs.score }}
+  grade:
+    description: Grade, A to F.
+    value: ${{ steps.scan.outputs.grade }}
+  score-change:
+    description: Score change against the base (empty when there is no base to compare with).
+    value: ${{ steps.scan.outputs.score-change }}
+  base-score:
+    description: Score of the base (empty when there is no base).
+    value: ${{ steps.scan.outputs.base-score }}
+  new-findings:
+    description: Findings that are not in the base.
+    value: ${{ steps.scan.outputs.new-findings }}
+  fixed-findings:
+    description: Findings of the base that are gone.
+    value: ${{ steps.scan.outputs.fixed-findings }}
+  report-path:
+    description: Full JSON report of the scanned code.
+    value: ${{ steps.scan.outputs.report-path }}
+  sarif-path:
+    description: SARIF file (empty when sarif is false).
+    value: ${{ steps.scan.outputs.sarif-path }}
+  engine-version:
+    description: Version of the scoring engine. A score from a different engine version is not comparable.
+    value: ${{ steps.scan.outputs.engine-version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Scan and compare
+      id: scan
+      shell: bash
+      # Inputs go in as environment variables, never into the script text, so an input cannot inject a command.
+      env:
+        RS_ACTION_PATH: ${{ github.action_path }}
+        INPUT_PATH: ${{ inputs.path }}
