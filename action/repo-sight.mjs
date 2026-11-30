@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+// action/repo-sight.mjs
+//
+// REPO-SIGHT GitHub Action and command line (V3 plan, Phase 3 item 7).
+//
+//   Action:  uses: Repo-Sight/REPO_SIGHT-V1@v1        (action.yml at the repo root calls this file)
+//   CLI:     node action/repo-sight.mjs [path] [--base <ref>] [--bin <engine>] [--sarif <file>] [--json <file>]
+//
+// What it does: scans the working tree with the prebuilt engine, scans the base commit of a pull
+// request the same way, and reports how the score changed and which findings are new. Both scans run on
+// THIS machine; nothing is uploaded anywhere. No account, no token of ours, no stored history: the score
+// change comes from scanning base and head, not from a database.
+//
+// It never fails a build because of findings (gates are item 8). It fails only when it cannot scan.
+import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { enrichReport } from "../api/_lib/enrich.js";
+import { ENGINE_VERSION } from "../api/_lib/engineVersion.js";
+import { buildSarif } from "../api/_lib/sarif.js";
+import { buildAnnotations, buildComment, cleanText, compareReports, relativize, summarize } from "./lib/core.mjs";
+import { addBaseTree, ensureBase, gitTopLevel, outputDir, runEngine, UserError, upsertComment } from "./lib/runtime.mjs";
+
+const ACTION_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const DEFAULT_BIN = join(ACTION_ROOT, "backend", "bin", "linux-x64-cma");
+const ZERO_SHA = /^0{40}$/;
+
+const HELP = `REPO-SIGHT: scan a repository and show how the code health score changed.
+
+Usage: node action/repo-sight.mjs [path] [options]
+
+  --base <ref>         compare with this commit, branch or tag (default: the pull request's base)
+  --bin <file>         engine binary (default: the one in this repository; env REPO_SIGHT_BIN)
+  --sarif <file>       write SARIF 2.1.0 here
+  --json <file>        write the full report here
+  --max-findings <n>   new findings to list (default 10)
+  --no-comment         do not post a pull request comment
+`;
+
+export function parseArgs(argv, env = {}) {
+  const o = {
+    path: env.INPUT_PATH || ".",
+    base: env.INPUT_BASE || "",
+    bin: env.REPO_SIGHT_BIN || DEFAULT_BIN,
+    sarif: null,
+    json: null,
+    maxFindings: env.INPUT_MAX_FINDINGS ? Number(env.INPUT_MAX_FINDINGS) : 10,
+    comment: String(env.INPUT_COMMENT ?? "true").toLowerCase() !== "false",
+    writeSarif: String(env.INPUT_SARIF ?? "true").toLowerCase() !== "false",
+    help: false,
+  };
+  const need = (i, flag) => {
+    if (i + 1 >= argv.length) throw new UserError(`${flag} needs a value.`);
+    return argv[i + 1];
+  };
+  let positional = false;
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === "--help" || a === "-h") o.help = true;
+    else if (a === "--no-comment") o.comment = false;
+    else if (a === "--base") o.base = need(i++, a);
+    else if (a === "--bin") o.bin = need(i++, a);
+    else if (a === "--sarif") o.sarif = need(i++, a);
+    else if (a === "--json") o.json = need(i++, a);
+    else if (a === "--max-findings") o.maxFindings = Number(need(i++, a));
+    else if (a.startsWith("-")) throw new UserError(`Unknown option ${a.slice(0, 40)}. Try --help.`);
+    else if (!positional) {
+      o.path = a;
+      positional = true;
+    } else throw new UserError("Only one path can be scanned.");
+  }
+  if (!Number.isFinite(o.maxFindings) || o.maxFindings < 0) o.maxFindings = 10;
+  return o;
+}
+
+function readEvent(env) {
+  try {
+    if (env.GITHUB_EVENT_PATH && existsSync(env.GITHUB_EVENT_PATH)) return JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8"));
+  } catch {
+    // an unreadable event is the same as no event
+  }
+  return {};
+}
+
+// What the pull request or push says about the base. Nothing here is trusted beyond being a sha or a number.
+export function baseFromEvent(name, event) {
+  const pr = event?.pull_request;
+  if (pr && /^[0-9a-f]{40}$/i.test(String(pr.base?.sha ?? ""))) {
+    const sameRepo = Boolean(pr.head?.repo?.full_name) && pr.head.repo.full_name === event.repository?.full_name;
+    return { ref: pr.base.sha, label: `${cleanText(pr.base.ref, 60)} @ ${pr.base.sha.slice(0, 7)}`, pr: Number.isInteger(pr.number) ? pr.number : null, fork: !sameRepo };
+  }
+  if (name === "push" && /^[0-9a-f]{40}$/i.test(String(event?.before ?? "")) && !ZERO_SHA.test(event.before)) {
+    return { ref: event.before, label: `before this push @ ${event.before.slice(0, 7)}`, pr: null, fork: false };
+  }
+  return { ref: "", label: "", pr: null, fork: false };
+}
+
+const inside = (dir, top) => dir === top || dir.startsWith(top.endsWith(sep) ? top : top + sep);
+
+async function scan({ bin, dir, prefix, outFile }) {
+  const raw = await runEngine({ bin, dir, outFile });
+  if (!raw) return null;
+  let report = relativize(raw, prefix);
+  try {
+    const real = realpathSync(prefix);
+    if (real !== prefix) report = relativize(report, real);
+  } catch {
+    // prefix already gone: nothing more to rewrite
+  }
+  enrichReport(report);
+  return report;
+}
+
+function setOutputs(env, values) {
+  if (!env.GITHUB_OUTPUT) return;
+  for (const [k, v] of Object.entries(values)) appendFileSync(env.GITHUB_OUTPUT, `${k}=${String(v).replace(/[\r\n]+/g, " ")}\n`);
+}
+
+/**
+ * -> { exitCode, ...outputs }. deps: env, argv, fetchImpl, log (all optional, for tests).
+ */
+export async function run({ env = process.env, argv = [], fetchImpl = globalThis.fetch, log = console.log } = {}) {
+  const inActions = env.GITHUB_ACTIONS === "true";
+  try {
+    const opts = parseArgs(argv, env);
+    if (opts.help) {
+      log(HELP);
+      return { exitCode: 0 };
+    }
+    if (Number(process.versions.node.split(".")[0]) < 18) throw new UserError(`REPO-SIGHT needs Node.js 18 or newer; this is ${process.versions.node}.`);
+    if (process.platform !== "linux" || process.arch !== "x64") {
+      throw new UserError("REPO-SIGHT runs on Linux x64 only for now (ubuntu-latest runners). This machine is " + `${process.platform} ${process.arch}.`);
+    }
+
+    const cwd = env.GITHUB_WORKSPACE ? resolve(env.GITHUB_WORKSPACE) : process.cwd();
+    const headDir = resolve(cwd, opts.path);
+    const event = inActions ? readEvent(env) : {};
+    const fromEvent = baseFromEvent(env.GITHUB_EVENT_NAME, event);
+    const baseRef = opts.base || fromEvent.ref;
+    const baseLabel = opts.base ? cleanText(opts.base, 60) : fromEvent.label;
+
+    let top;
+    try {
+      top = await gitTopLevel(headDir);
+    } catch (err) {
+      if (baseRef) throw err;
+      top = headDir; // a plain directory with nothing to compare against needs no git
+    }
+    if (!inside(headDir, top)) throw new UserError("The path to scan must be inside the repository.");
+    const relPath = relative(top, headDir);
+    const out = await outputDir(env);
+
+    const head = await scan({ bin: opts.bin, dir: headDir, prefix: top, outFile: join(out, "head-raw.json") });
+    if (!head) {
+      log("REPO-SIGHT: no source files in a supported language were found, so there is no score.");
+      setOutputs(env, { score: "", grade: "", "score-change": "", "new-findings": 0, "fixed-findings": 0, "engine-version": ENGINE_VERSION });
+      return { exitCode: 0, score: null };
+    }
+
+    // The base: a failure here costs only the comparison, never the scan.
+    let base = null;
+    let note = "";
+    if (baseRef) {
+      let tree = null;
+      try {
+        const sha = await ensureBase(top, baseRef);
+        if (!sha) {
+          note = "The base commit is not in this checkout, so no score change is shown. Use actions/checkout with fetch-depth: 0.";
+        } else {
+          tree = await addBaseTree(top, sha);
+          const baseDir = join(tree.dir, relPath);
+          if (!existsSync(baseDir)) note = "The scanned path does not exist in the base commit, so there is nothing to compare with.";
+          else {
+            base = await scan({ bin: opts.bin, dir: baseDir, prefix: tree.dir, outFile: join(out, "base-raw.json") });
+            if (!base) note = "The base commit has no supported source files, so there is nothing to compare with.";
+          }
+        }
+      } catch (err) {
+        if (err instanceof UserError && /not a valid git ref/.test(err.message)) throw err;
+        note = "The base commit could not be scanned, so no score change is shown.";
+        console.error("repo-sight: base scan failed:", cleanText(err?.message, 200));
+      } finally {
+        await tree?.remove();
+      }
+    }
+
+    const cmp = compareReports(base, head);
+    const common = { baseLabel, maxFindings: opts.maxFindings };
+
+    // Files: the full head report and SARIF (for code scanning or a coding agent).
+    const jsonPath = resolve(cwd, opts.json || join(out, "repo-sight-report.json"));
+    writeFileSync(jsonPath, JSON.stringify(head));
+    let sarifPath = "";
+    if (opts.sarif || opts.writeSarif) {
+      sarifPath = resolve(cwd, opts.sarif || join(out, "repo-sight.sarif"));
+      writeFileSync(sarifPath, JSON.stringify(buildSarif(head)));
+    }
+
+    // Annotations: the new findings that matter most, shown on the changed lines.
+    if (inActions) for (const line of buildAnnotations(cmp.newFindings)) log(line);
+
+    // The pull request comment. Pull requests from forks get a read-only token: skip, say so in the summary.
+    let commentNote = "";
+    let commentBody = buildComment(cmp, { ...common, note });
+    const token = env.INPUT_GITHUB_TOKEN || env.GITHUB_TOKEN || "";
+    if (inActions && opts.comment && fromEvent.pr) {
+      if (fromEvent.fork) commentNote = "No comment was posted: pull requests from forks get a read-only token. The score is in this summary.";
+      else if (!token) commentNote = "No comment was posted: no token was given.";
+      else {
+        const status = await upsertComment({
+          fetchImpl,
+          token,
+          apiUrl: env.GITHUB_API_URL || "https://api.github.com",
+          repo: env.GITHUB_REPOSITORY,
+          pr: fromEvent.pr,
+          body: commentBody,
+        });
+        if (status === "failed") commentNote = "The comment could not be posted. The job needs permissions: pull-requests: write. The score is in this summary.";
+      }
+    }
+
+    const summary = commentNote ? buildComment(cmp, { ...common, note: [note, commentNote].filter(Boolean).join(" ") }) : commentBody;
+    if (inActions && env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${summary}\n`);
+    if (!inActions) log(summary.replace(/^<!--.*-->\n/, ""));
+
+    const h = summarize(head);
+    const outputs = {
+      score: h.score,
+      grade: h.grade,
+      "score-change": cmp.comparable ? cmp.scoreDelta : "",
+      "base-score": cmp.comparable ? cmp.base.score : "",
+      "new-findings": cmp.comparable ? cmp.newFindings.length : 0,
+      "fixed-findings": cmp.comparable ? cmp.fixed : 0,
+      "report-path": jsonPath,
+      "sarif-path": sarifPath,
+      "engine-version": ENGINE_VERSION,
+    };
+    setOutputs(env, outputs);
+    return { exitCode: 0, ...outputs, comparable: cmp.comparable, commentNote };
+  } catch (err) {
+    const message = err instanceof UserError ? err.message : "REPO-SIGHT could not finish the scan.";
+    if (!(err instanceof UserError)) console.error("repo-sight: unexpected failure:", cleanText(err?.message, 200));
+    log(inActions ? `::error title=REPO-SIGHT::${message.replace(/%/g, "%25").replace(/\r?\n/g, "%0A")}` : `repo-sight: ${message}`);
+    return { exitCode: 1, error: message };
+  }
+}
+
+const isMain = (() => {
+  try {
+    return Boolean(process.argv[1]) && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return false;
+  }
+})();
+if (isMain) {
+  run({ argv: process.argv.slice(2) }).then((r) => process.exit(r.exitCode));
+}
