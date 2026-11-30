@@ -1,0 +1,50 @@
+# Publishes a release when a version tag (v1.2.3) is pushed:
+#   * repo-sight-linux-x64 + .sha256  the engine binary, for use as a command line tool
+#   * the floating major tag (v1) moves to this release, which is what `uses: ...@v1` follows
+# The Action itself needs no download: action.yml runs the binary that is committed in this repository
+# at the tag, so a pinned commit sha pins the binary too. This job refuses to release a binary that
+# differs from a fresh build of the analyser sources.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the analyser
+        run: |
+          cmake -S analyser -B build
+          cmake --build build --config Release
+          ctest --test-dir build --output-on-failure
+      - name: Committed binary matches the fresh build
+        run: |
+          chmod +x backend/bin/linux-x64-cma
+          node scripts/check-binary-drift.mjs build/cma backend/bin/linux-x64-cma
+      - name: API and Action tests
+        run: |
+          npm ci
+          npm run test:api
+      - name: Assets
+        run: |
+          mkdir dist
+          cp backend/bin/linux-x64-cma dist/repo-sight-linux-x64
+          (cd dist && sha256sum repo-sight-linux-x64 > repo-sight-linux-x64.sha256)
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
+      - name: Move the major tag (v1)
+        run: |
+          major="${GITHUB_REF_NAME%%.*}"
+          git tag -f "$major"
+          git push -f origin "refs/tags/$major"
