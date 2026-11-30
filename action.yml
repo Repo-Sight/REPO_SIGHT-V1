@@ -74,3 +74,16 @@ runs:
       env:
         RS_ACTION_PATH: ${{ github.action_path }}
         INPUT_PATH: ${{ inputs.path }}
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_MAX_FINDINGS: ${{ inputs.max-findings }}
+        INPUT_SARIF: ${{ inputs.sarif }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: node "$RS_ACTION_PATH/action/repo-sight.mjs"
+
+    - name: Upload SARIF to code scanning
+      if: ${{ inputs.upload-sarif == 'true' && steps.scan.outputs.sarif-path != '' }}
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif-path }}
+        category: repo-sight
