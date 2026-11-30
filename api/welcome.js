@@ -63,7 +63,7 @@ export function githubLogin(user) {
   return null;
 }
 
-function emailIsVerified(user) {
+export function emailIsVerified(user) {
   if (user.email_confirmed_at) return true;
   return Array.isArray(user.identities) && user.identities.some((i) => i?.identity_data?.email_verified === true);
 }
