@@ -4,11 +4,12 @@
 // prebuilt engine binary, the GitHub REST API. Every command runs through execFile with an argument
 // list, never a shell, so a branch name or a path cannot become a command.
 import { execFile } from "node:child_process";
-import { chmodSync, existsSync, readFileSync } from "node:fs";
-import { mkdtemp, rm, mkdir } from "node:fs/promises";
+import { chmodSync, existsSync, lstatSync, readFileSync } from "node:fs";
+import { copyFile, mkdtemp, readdir, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { promisify } from "node:util";
+import { CONFIG_FILE, MAX_CONFIG_BYTES } from "./config.mjs";
 import { COMMENT_MARKER } from "./core.mjs";
 
 const execFileAsync = promisify(execFile);
@@ -142,4 +143,90 @@ export async function upsertComment({ fetchImpl, token, apiUrl, repo, pr, body }
   } catch {
     return "failed";
   }
+}
+
+// ---- gates (item 8) ----------------------------------------------------------------------------------------
+
+/**
+ * The text of repo-sight.yml in the root of `dir`, or null when there is none. The file belongs to the
+ * repository being scanned, so it is read as untrusted: a symbolic link (which could point at any file on
+ * the runner), a non-file or an oversized file is refused, and no content is echoed in the message.
+ */
+export function readConfigFile(dir) {
+  const file = join(dir, CONFIG_FILE);
+  let st;
+  try {
+    st = lstatSync(file);
+  } catch {
+    return null;
+  }
+  if (st.isSymbolicLink()) throw new UserError(`${CONFIG_FILE} is a symbolic link. Commit the file itself.`);
+  if (!st.isFile()) throw new UserError(`${CONFIG_FILE} is not a regular file.`);
+  if (st.size > MAX_CONFIG_BYTES) throw new UserError(`${CONFIG_FILE} is larger than 64 KB.`);
+  return readFileSync(file, "utf8");
+}
+
+/**
+ * `git diff` of the work tree against `sha`, with zero context lines, in the exact shape parseUnifiedDiff
+ * reads (a/ and b/ prefixes forced, so a user's diff.noprefix or external diff driver cannot change it).
+ * -> the diff text, or null when it is too big or git fails: the caller then skips what needs a diff.
+ */
+export async function gitDiffText(top, sha) {
+  try {
+    const { stdout } = await execFileAsync(
+      "git",
+      ["diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", sha, "--"],
+      { cwd: top, env: GIT_ENV, maxBuffer: 64 * 1024 * 1024, timeout: 120_000 },
+    );
+    return String(stdout);
+  } catch {
+    return null;
+  }
+}
+
+// Directories the engine never reads (it skips node_modules and .git by name at any depth), so a copy
+// need not carry them: same result, far less to copy.
+const COPY_SKIP_DIRS = new Set([".git", "node_modules"]);
+const COPY_MAX_FILES = 100_000;
+const COPY_MAX_BYTES = 1024 * 1024 * 1024;
+
+/**
+ * Copies `src` (a directory inside the repository at `top`) into a fresh temp directory, leaving out every
+ * file `ignored(repoRelativePath)` says to skip. Symbolic links are not copied. The copy keeps the layout
+ * below `top` (src's own relative path is recreated), so the engine reports the same repository-relative
+ * paths for the copy as for the original. -> { root, dir, remove }: scan `dir`, strip the prefix `root`.
+ */
+export async function copyFiltered({ src, top, ignored }) {
+  const root = await mkdtemp(join(process.env.RUNNER_TEMP || tmpdir(), "repo-sight-copy-"));
+  const dest = join(root, relative(top, src));
+  await mkdir(dest, { recursive: true });
+  let files = 0;
+  let bytes = 0;
+  const walk = async (dir) => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const abs = join(dir, entry.name);
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        if (!COPY_SKIP_DIRS.has(entry.name)) await walk(abs);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const rel = relative(top, abs).split(sep).join("/");
+      if (ignored(rel)) continue;
+      const size = lstatSync(abs).size;
+      files += 1;
+      bytes += size;
+      if (files > COPY_MAX_FILES || bytes > COPY_MAX_BYTES) throw new UserError("The files left after \"ignore\" in repo-sight.yml are too many or too large to scan. Ignore more paths, or scan a smaller path.");
+      const to = join(root, relative(top, abs));
+      await mkdir(join(to, ".."), { recursive: true });
+      await copyFile(abs, to);
+    }
+  };
+  try {
+    await walk(src);
+  } catch (err) {
+    await rm(root, { recursive: true, force: true }).catch(() => {});
+    throw err;
+  }
+  return { root, dir: dest, async remove() { await rm(root, { recursive: true, force: true }).catch(() => {}); } };
 }
