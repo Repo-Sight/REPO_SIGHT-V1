@@ -132,12 +132,48 @@ function findingLine(v) {
   return `- **${cleanText(v.tier ?? "low", 10)}** · ${code(v.ruleId, 80)} · ${code(where, 160)}: ${code(v.message, 220)}`;
 }
 
+// ---- the gate (item 8) -----------------------------------------------------------------------------
+
+function gateLines(gate) {
+  const out = [`### Gate: ${gate.passed ? "passed" : "**failed**"}`, ""];
+  for (const c of gate.checks) {
+    const word = c.status === "fail" ? "**fail**" : c.status;
+    const more = c.warnings ? `, ${c.warnings} more not blocking` : "";
+    out.push(`- ${word}: ${cleanText(c.label, 120)} (${cleanText(c.detail, 120)}${more})`);
+    for (const it of c.items.slice(0, 5)) {
+      const where = it.path ? (it.line > 0 ? `${it.path}:${it.line}` : it.path) : it.ruleId;
+      out.push(`  - ${code(where, 160)} ${code(it.message, 220)}`);
+    }
+  }
+  if (gate.hidden) out.push("", `${gate.hidden} ${gate.hidden === 1 ? "finding was" : "findings were"} left out by \`rules: skip\` in repo-sight.yml.`);
+  out.push("");
+  return out;
+}
+
+/** `::error` lines for what made the gate fail, shown on the offending lines. */
+export function buildGateAnnotations(gate, limit = 10) {
+  const lines = [];
+  for (const c of gate?.checks ?? []) {
+    if (c.status !== "fail") continue;
+    if (!c.items.length) lines.push(`::error title=${escProp("REPO-SIGHT gate")}::${escData(cleanText(`${c.label}: ${c.detail}`, 300))}`);
+    for (const it of c.items) {
+      const props = [];
+      const file = cleanText(it.path, 400);
+      if (file) props.push(`file=${escProp(file)}`);
+      if (Number.isInteger(it.line) && it.line > 0) props.push(`line=${it.line}`);
+      props.push(`title=${escProp(cleanText(`REPO-SIGHT gate ${it.ruleId}`, 100))}`);
+      lines.push(`::error ${props.join(",")}::${escData(cleanText(it.message, 300))}`);
+    }
+  }
+  return lines.slice(0, limit);
+}
+
 /**
  * Markdown for the PR comment and the job summary.
  *   cmp   compareReports() result
  *   opts  { baseLabel, maxFindings, note }
  */
-export function buildComment(cmp, { baseLabel = "", maxFindings = 10, note = "" } = {}) {
+export function buildComment(cmp, { baseLabel = "", maxFindings = 10, note = "", gate = null } = {}) {
   const h = cmp.head;
   const lines = [COMMENT_MARKER];
   const max = Math.max(0, Math.min(50, Math.floor(num(maxFindings))));
@@ -167,6 +203,7 @@ export function buildComment(cmp, { baseLabel = "", maxFindings = 10, note = "" 
     lines.push(`${h.files} ${h.files === 1 ? "file" : "files"} scanned, ${h.findings} ${h.findings === 1 ? "finding" : "findings"}${h.security ? ` (${h.security} security)` : ""}.`, "");
     lines.push(note || "No base commit to compare with, so no score change is shown.", "");
   }
+  if (gate?.enabled) lines.push(...gateLines(gate));
   if (note && cmp.comparable) lines.push(`> ${cleanText(note, 300)}`, "");
   lines.push(
     `<sub>REPO-SIGHT code health score, 0 to 100 (A 90+, B 80+, C 70+, D 60+). The scan ran on this runner; no code was uploaded. Findings are matched by a stable fingerprint, so a renamed function can read as one fixed and one new. [repo-sight.com](${SITE_URL})</sub>`,
