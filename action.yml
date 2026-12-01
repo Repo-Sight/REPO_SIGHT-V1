@@ -57,6 +57,9 @@ outputs:
   gate:
     description: "pass or fail when the repository has a repo-sight.yml gate, none when it has no gate."
     value: ${{ steps.scan.outputs.gate }}
+  hotspots-touched:
+    description: How many of the repository's top 10 hotspots (complexity x how often a file changes) this change touches. Empty when there is no base, no full git history, or no diff.
+    value: ${{ steps.scan.outputs.hotspots-touched }}
   report-path:
     description: Full JSON report of the scanned code.
     value: ${{ steps.scan.outputs.report-path }}
