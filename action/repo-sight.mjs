@@ -24,7 +24,8 @@ import { CONFIG_FILE, ConfigError, parseConfig } from "./lib/config.mjs";
 import { buildAnnotations, buildComment, buildGateAnnotations, cleanText, compareReports, relativize, summarize } from "./lib/core.mjs";
 import { dropSkippedRules, evaluateGate, NO_GATE } from "./lib/gates.mjs";
 import { pathMatcher } from "./lib/glob.mjs";
-import { addBaseTree, copyFiltered, ensureBase, gitDiffText, gitTopLevel, outputDir, readConfigFile, runEngine, UserError, upsertComment } from "./lib/runtime.mjs";
+import { hotspotsTouched } from "./lib/hotspots.mjs";
+import { addBaseTree, copyFiltered, ensureBase, gitDiffText, gitTopLevel, isShallowRepo, outputDir, readConfigFile, runEngine, UserError, upsertComment } from "./lib/runtime.mjs";
 
 const ACTION_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const DEFAULT_BIN = join(ACTION_ROOT, "backend", "bin", "linux-x64-cma");
@@ -208,7 +209,7 @@ export async function run({ env = process.env, argv = [], fetchImpl = globalThis
       const headScan = await scanTree({ bin: opts.bin, top, relPath, outFile: join(out, "head-raw.json"), config, ignored });
       if (!headScan) {
         log("REPO-SIGHT: no source files in a supported language were found, so there is no score.");
-        setOutputs(env, { score: "", grade: "", "score-change": "", "new-findings": 0, "fixed-findings": 0, gate: "none", "engine-version": ENGINE_VERSION });
+        setOutputs(env, { score: "", grade: "", "score-change": "", "new-findings": 0, "fixed-findings": 0, gate: "none", "hotspots-touched": "", "engine-version": ENGINE_VERSION });
         return { exitCode: 0, score: null };
       }
       const head = headScan.report;
@@ -230,18 +231,22 @@ export async function run({ env = process.env, argv = [], fetchImpl = globalThis
 
       const cmp = compareReports(base, head);
 
-      // The gate. The diff is read only when a function-length limit needs it.
-      let gate = NO_GATE;
-      if (config) {
-        let added = null;
-        if (config.maxFunctionLines !== null && baseSha && cmp.comparable) {
-          const diffText = await gitDiffText(top, baseSha);
-          if (diffText !== null) added = parseUnifiedDiff(diffText).files;
-        }
-        gate = evaluateGate({ config, cmp, head, base, added, hidden: headScan.hidden });
+      // What this change touches. The diff is read when the gate's function-length limit or the hotspot
+      // section needs it; if it cannot be read, those parts say so instead of guessing.
+      let added = null;
+      if (baseSha && cmp.comparable && (config?.maxFunctionLines != null || head.hotspots?.mode === "git")) {
+        const diffText = await gitDiffText(top, baseSha);
+        if (diffText !== null) added = parseUnifiedDiff(diffText).files;
       }
+
+      // The gate.
+      const gate = config ? evaluateGate({ config, cmp, head, base, added, hidden: headScan.hidden }) : NO_GATE;
+
+      // Debt interest: the top hotspots (complexity x churn) this change touches. A shallow checkout has no
+      // real history, so churn would be meaningless there: say how to fix it instead.
+      const hotspots = hotspotsTouched({ head, base, changed: added ? new Set(added.keys()) : null, shallow: head.hotspots?.mode === "git" && (await isShallowRepo(top)) });
       const gateFailed = gate.enabled && !gate.passed;
-      const common = { baseLabel, maxFindings: opts.maxFindings, gate };
+      const common = { baseLabel, maxFindings: opts.maxFindings, gate, hotspots };
 
       // Files: the full head report and SARIF (for code scanning or a coding agent).
       const jsonPath = resolve(cwd, opts.json || join(out, "repo-sight-report.json"));
@@ -288,6 +293,7 @@ export async function run({ env = process.env, argv = [], fetchImpl = globalThis
         "new-findings": cmp.comparable ? cmp.newFindings.length : 0,
         "fixed-findings": cmp.comparable ? cmp.fixed : 0,
         gate: gate.enabled ? (gate.passed ? "pass" : "fail") : "none",
+        "hotspots-touched": hotspots.status === "ok" ? hotspots.touched : "",
         "report-path": jsonPath,
         "sarif-path": sarifPath,
         "engine-version": ENGINE_VERSION,
