@@ -7,6 +7,7 @@
 // Everything that comes out of the scanned code (paths, function names inside messages) is
 // UNTRUSTED text: it ends up in a pull request comment and in workflow commands. It is cleaned here
 // and only ever written inside code spans, never as markup.
+import { HOTSPOT_RANK_LIMIT } from "./hotspots.mjs";
 import { scoreOf } from "../../api/_lib/enrich.js";
 
 export const COMMENT_MARKER = "<!-- repo-sight-action -->";
@@ -168,12 +169,38 @@ export function buildGateAnnotations(gate, limit = 10) {
   return lines.slice(0, limit);
 }
 
+// ---- debt interest (item 9) --------------------------------------------------------------------------
+
+const tableCell = (v) => code(v, 120).replace(/\|/g, "\\|");
+
+function hotspotLines(hot) {
+  if (hot.status === "shallow") {
+    return ["> Hotspots (complexity x how often a file changes) need the full git history. Use `fetch-depth: 0` in `actions/checkout` to see them here.", ""];
+  }
+  if (hot.status !== "ok" || hot.rows.length === 0) return [];
+  const out = [
+    "### Debt interest: hotspots this change touches",
+    "",
+    `Complexity x how often the file changes, from the full git history. ${hot.touched === 1 ? "This file is" : `These ${hot.touched} files are`} among the top ${HOTSPOT_RANK_LIMIT} in the repository, so a complexity increase here is paid again on every later edit.`,
+    "",
+    "| File | Rank | Complexity | Commits | Score |",
+    "| --- | ---: | ---: | ---: | ---: |",
+  ];
+  for (const r of hot.rows) {
+    const cx = r.before === null ? String(r.complexity) : r.delta === 0 ? `${r.complexity} (no change)` : `${r.before} → ${r.complexity} (${signed(r.delta)})`;
+    out.push(`| ${tableCell(r.path)} | ${r.rank} | ${cx} | ${r.commits} | ${r.score} |`);
+  }
+  if (hot.touched > hot.rows.length) out.push("", `…and ${hot.touched - hot.rows.length} more.`);
+  out.push("");
+  return out;
+}
+
 /**
  * Markdown for the PR comment and the job summary.
  *   cmp   compareReports() result
- *   opts  { baseLabel, maxFindings, note }
+ *   opts  { baseLabel, maxFindings, note, gate, hotspots }
  */
-export function buildComment(cmp, { baseLabel = "", maxFindings = 10, note = "", gate = null } = {}) {
+export function buildComment(cmp, { baseLabel = "", maxFindings = 10, note = "", gate = null, hotspots = null } = {}) {
   const h = cmp.head;
   const lines = [COMMENT_MARKER];
   const max = Math.max(0, Math.min(50, Math.floor(num(maxFindings))));
@@ -204,6 +231,7 @@ export function buildComment(cmp, { baseLabel = "", maxFindings = 10, note = "",
     lines.push(note || "No base commit to compare with, so no score change is shown.", "");
   }
   if (gate?.enabled) lines.push(...gateLines(gate));
+  if (hotspots) lines.push(...hotspotLines(hotspots));
   if (note && cmp.comparable) lines.push(`> ${cleanText(note, 300)}`, "");
   lines.push(
     `<sub>REPO-SIGHT code health score, 0 to 100 (A 90+, B 80+, C 70+, D 60+). The scan ran on this runner; no code was uploaded. Findings are matched by a stable fingerprint, so a renamed function can read as one fixed and one new. [repo-sight.com](${SITE_URL})</sub>`,
