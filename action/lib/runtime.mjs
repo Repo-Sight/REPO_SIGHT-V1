@@ -230,3 +230,12 @@ export async function copyFiltered({ src, top, ignored }) {
   }
   return { root, dir: dest, async remove() { await rm(root, { recursive: true, force: true }).catch(() => {}); } };
 }
+
+/** True when the checkout is a shallow clone (actions/checkout's default depth of 1): its history is cut. */
+export async function isShallowRepo(top) {
+  try {
+    return (await git(top, ["rev-parse", "--is-shallow-repository"])) === "true";
+  } catch {
+    return false;
+  }
+}
