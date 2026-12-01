@@ -20,7 +20,7 @@ The analyser has 117 rules across the seven languages (55 are security-specific)
 
 ## GitHub Action and gates
 
-The Action (`action.yml`, `action/`) scans the pull request head and its base on the runner and comments the score change. A `repo-sight.yml` in the repository root turns it into a pass or fail check: score floor, no new critical findings, function-length limit, rule overrides and ignored paths. See `docs/gates.md`. The gate logic is in `action/lib/gates.mjs` and runs only in the Action: it adds no serverless function.
+The Action (`action.yml`, `action/`) scans the pull request head and its base on the runner and comments the score change. A `repo-sight.yml` in the repository root turns it into a pass or fail check: score floor, no new critical findings, function-length limit, rule overrides and ignored paths. See `docs/gates.md`. When the change touches one of the repository's top hotspots (complexity x how often the file changes), the comment shows it as "debt interest" (`docs/hotspots.md`). The gate and hotspot logic is in `action/lib/gates.mjs` and runs only in the Action: it adds no serverless function.
 
 ## Repository layout
 
@@ -30,7 +30,7 @@ The Action (`action.yml`, `action/`) scans the pull request head and its base on
 | `analyser/` | C++ engine: lexers, parsers, rules, metrics, report generation, unit tests |
 | `api/` | Vercel serverless endpoints (`analyze`, `analyze-file`, `analyze-diff`, `rules`, `scans`, `badge`, `explain-finding`, `feedback`, `keepalive`, `welcome`, `event`; the live badge is served at `/badge/gh/:owner/:repo` by a `vercel.json` rewrite to `api/badge/[scanId].js`); `GET /api/scans/:id?format=sarif\|json` exports a report as SARIF 2.1.0 or as JSON with repo-relative paths, under the same access rule as the report; every finding carries a stable `fp` fingerprint, see `api/_lib/fingerprint.js`); `POST`/`DELETE /api/scans/baseline` (handled inside the `scans` function to stay under the Hobby plan's 12-function limit) sets or clears the signed-in user's per-repo baseline, stored as finding fingerprint counts only; `POST`/`DELETE /api/scans/watch` and `GET`/`POST /api/scans/unsubscribe` (same function) switch the opt-in email alerts and weekly digest on and off (`api/_lib/watch.js`); the daily cron `api/keepalive.js` also runs the weekly rescan, alerts and digest (`api/_lib/digest.js`, at most 3 rescans and 25 emails per run, nothing runs without `CRON_SECRET`); shared code lives in `api/_lib/` (not counted as functions) |
 | `backend/bin/` | Prebuilt Linux x64 analyser binary used in production |
-| `docs/` | Reference docs, starting with `gates.md` |
+| `docs/` | Reference docs: `gates.md`, `hotspots.md` |
 | `frontend/` | React + Vite + Tailwind app, prerendered to static HTML with `vite-react-ssg` |
 | `scripts/` | API, badge, audit and diff tests; analyser binary drift check; non-deployed fixtures in `scripts/fixtures/` |
 
