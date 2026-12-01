@@ -54,6 +54,9 @@ outputs:
   fixed-findings:
     description: Findings of the base that are gone.
     value: ${{ steps.scan.outputs.fixed-findings }}
+  gate:
+    description: "pass or fail when the repository has a repo-sight.yml gate, none when it has no gate."
+    value: ${{ steps.scan.outputs.gate }}
   report-path:
     description: Full JSON report of the scanned code.
     value: ${{ steps.scan.outputs.report-path }}
@@ -82,7 +85,7 @@ runs:
       run: node "$RS_ACTION_PATH/action/repo-sight.mjs"
 
     - name: Upload SARIF to code scanning
-      if: ${{ inputs.upload-sarif == 'true' && steps.scan.outputs.sarif-path != '' }}
+      if: ${{ !cancelled() && inputs.upload-sarif == 'true' && steps.scan.outputs.sarif-path != '' }}
       uses: github/codeql-action/upload-sarif@v4
       with:
         sarif_file: ${{ steps.scan.outputs.sarif-path }}
