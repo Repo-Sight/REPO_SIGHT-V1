@@ -1,0 +1,7 @@
+# REPO-SIGHT gate for this repository (see docs/gates.md). The self-test workflow runs the Action on
+# our own pull requests, so this file is exercised before anyone else relies on it.
+version: 1
+no_new_critical: true
+min_confidence: high
+ignore:
+  - "scripts/fixtures/**"
