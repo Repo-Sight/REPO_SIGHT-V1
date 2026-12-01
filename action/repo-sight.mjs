@@ -11,15 +11,20 @@
 // THIS machine; nothing is uploaded anywhere. No account, no token of ours, no stored history: the score
 // change comes from scanning base and head, not from a database.
 //
-// It never fails a build because of findings (gates are item 8). It fails only when it cannot scan.
+// It fails a build for two reasons only: it cannot scan, or the repository's own gate (repo-sight.yml, V3
+// plan item 8) says so. With no repo-sight.yml there is no gate and findings never fail a build.
 import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseUnifiedDiff } from "../api/_lib/diff.js";
 import { enrichReport } from "../api/_lib/enrich.js";
 import { ENGINE_VERSION } from "../api/_lib/engineVersion.js";
 import { buildSarif } from "../api/_lib/sarif.js";
-import { buildAnnotations, buildComment, cleanText, compareReports, relativize, summarize } from "./lib/core.mjs";
-import { addBaseTree, ensureBase, gitTopLevel, outputDir, runEngine, UserError, upsertComment } from "./lib/runtime.mjs";
+import { CONFIG_FILE, ConfigError, parseConfig } from "./lib/config.mjs";
+import { buildAnnotations, buildComment, buildGateAnnotations, cleanText, compareReports, relativize, summarize } from "./lib/core.mjs";
+import { dropSkippedRules, evaluateGate, NO_GATE } from "./lib/gates.mjs";
+import { pathMatcher } from "./lib/glob.mjs";
+import { addBaseTree, copyFiltered, ensureBase, gitDiffText, gitTopLevel, outputDir, readConfigFile, runEngine, UserError, upsertComment } from "./lib/runtime.mjs";
 
 const ACTION_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const DEFAULT_BIN = join(ACTION_ROOT, "backend", "bin", "linux-x64-cma");
@@ -35,6 +40,9 @@ Usage: node action/repo-sight.mjs [path] [options]
   --json <file>        write the full report here
   --max-findings <n>   new findings to list (default 10)
   --no-comment         do not post a pull request comment
+
+Gates: put a repo-sight.yml in the repository root to make the check pass or fail (see docs/gates.md).
+Without one, findings never fail the build.
 `;
 
 export function parseArgs(argv, env = {}) {
@@ -97,7 +105,9 @@ export function baseFromEvent(name, event) {
 
 const inside = (dir, top) => dir === top || dir.startsWith(top.endsWith(sep) ? top : top + sep);
 
-async function scan({ bin, dir, prefix, outFile }) {
+// -> { report, hidden } or null when there is nothing the engine supports. `hidden` counts findings that
+// `rules: skip` removed; they are dropped before enrichReport so every count and list stays consistent.
+async function scan({ bin, dir, prefix, outFile, config = null }) {
   const raw = await runEngine({ bin, dir, outFile });
   if (!raw) return null;
   let report = relativize(raw, prefix);
@@ -107,8 +117,22 @@ async function scan({ bin, dir, prefix, outFile }) {
   } catch {
     // prefix already gone: nothing more to rewrite
   }
+  const hidden = dropSkippedRules(report, config);
   enrichReport(report);
-  return report;
+  return { report, hidden };
+}
+
+// Scans `relPath` of the tree rooted at `top`. With `ignore:` in repo-sight.yml the scan runs on a copy
+// without the ignored files, so the score itself leaves them out (filtering findings afterwards would not).
+async function scanTree({ bin, top, relPath, outFile, config, ignored }) {
+  const dir = resolve(top, relPath);
+  if (!ignored) return scan({ bin, dir, prefix: top, outFile, config });
+  const copy = await copyFiltered({ src: dir, top, ignored });
+  try {
+    return await scan({ bin, dir: copy.dir, prefix: copy.root, outFile, config });
+  } finally {
+    await copy.remove();
+  }
 }
 
 function setOutputs(env, values) {
@@ -150,93 +174,133 @@ export async function run({ env = process.env, argv = [], fetchImpl = globalThis
     const relPath = relative(top, headDir);
     const out = await outputDir(env);
 
-    const head = await scan({ bin: opts.bin, dir: headDir, prefix: top, outFile: join(out, "head-raw.json") });
-    if (!head) {
-      log("REPO-SIGHT: no source files in a supported language were found, so there is no score.");
-      setOutputs(env, { score: "", grade: "", "score-change": "", "new-findings": 0, "fixed-findings": 0, "engine-version": ENGINE_VERSION });
-      return { exitCode: 0, score: null };
-    }
-
-    // The base: a failure here costs only the comparison, never the scan.
-    let base = null;
+    // The base commit first: the gate's rules are read from it, so a pull request cannot loosen its own gate.
+    let tree = null;
+    let baseSha = "";
     let note = "";
     if (baseRef) {
-      let tree = null;
       try {
         const sha = await ensureBase(top, baseRef);
-        if (!sha) {
-          note = "The base commit is not in this checkout, so no score change is shown. Use actions/checkout with fetch-depth: 0.";
-        } else {
+        if (!sha) note = "The base commit is not in this checkout, so no score change is shown. Use actions/checkout with fetch-depth: 0.";
+        else {
+          baseSha = sha;
           tree = await addBaseTree(top, sha);
-          const baseDir = join(tree.dir, relPath);
-          if (!existsSync(baseDir)) note = "The scanned path does not exist in the base commit, so there is nothing to compare with.";
-          else {
-            base = await scan({ bin: opts.bin, dir: baseDir, prefix: tree.dir, outFile: join(out, "base-raw.json") });
-            if (!base) note = "The base commit has no supported source files, so there is nothing to compare with.";
-          }
         }
       } catch (err) {
         if (err instanceof UserError && /not a valid git ref/.test(err.message)) throw err;
         note = "The base commit could not be scanned, so no score change is shown.";
         console.error("repo-sight: base scan failed:", cleanText(err?.message, 200));
-      } finally {
-        await tree?.remove();
       }
     }
 
-    const cmp = compareReports(base, head);
-    const common = { baseLabel, maxFindings: opts.maxFindings };
-
-    // Files: the full head report and SARIF (for code scanning or a coding agent).
-    const jsonPath = resolve(cwd, opts.json || join(out, "repo-sight-report.json"));
-    writeFileSync(jsonPath, JSON.stringify(head));
-    let sarifPath = "";
-    if (opts.sarif || opts.writeSarif) {
-      sarifPath = resolve(cwd, opts.sarif || join(out, "repo-sight.sarif"));
-      writeFileSync(sarifPath, JSON.stringify(buildSarif(head)));
-    }
-
-    // Annotations: the new findings that matter most, shown on the changed lines.
-    if (inActions) for (const line of buildAnnotations(cmp.newFindings)) log(line);
-
-    // The pull request comment. Pull requests from forks get a read-only token: skip, say so in the summary.
-    let commentNote = "";
-    let commentBody = buildComment(cmp, { ...common, note });
-    const token = env.INPUT_GITHUB_TOKEN || env.GITHUB_TOKEN || "";
-    if (inActions && opts.comment && fromEvent.pr) {
-      if (fromEvent.fork) commentNote = "No comment was posted: pull requests from forks get a read-only token. The score is in this summary.";
-      else if (!token) commentNote = "No comment was posted: no token was given.";
-      else {
-        const status = await upsertComment({
-          fetchImpl,
-          token,
-          apiUrl: env.GITHUB_API_URL || "https://api.github.com",
-          repo: env.GITHUB_REPOSITORY,
-          pr: fromEvent.pr,
-          body: commentBody,
-        });
-        if (status === "failed") commentNote = "The comment could not be posted. The job needs permissions: pull-requests: write. The score is in this summary.";
+    try {
+      // repo-sight.yml: the base commit's file wins when it has one; otherwise the checked-out one. None: no gate.
+      let config = null;
+      try {
+        const text = (tree ? readConfigFile(tree.dir) : null) ?? readConfigFile(top);
+        if (text !== null) config = parseConfig(text);
+      } catch (err) {
+        if (err instanceof ConfigError) throw new UserError(`${CONFIG_FILE}: ${err.message}`);
+        throw err;
       }
+      const ignored = config?.ignore.length ? pathMatcher(config.ignore) : null;
+
+      const headScan = await scanTree({ bin: opts.bin, top, relPath, outFile: join(out, "head-raw.json"), config, ignored });
+      if (!headScan) {
+        log("REPO-SIGHT: no source files in a supported language were found, so there is no score.");
+        setOutputs(env, { score: "", grade: "", "score-change": "", "new-findings": 0, "fixed-findings": 0, gate: "none", "engine-version": ENGINE_VERSION });
+        return { exitCode: 0, score: null };
+      }
+      const head = headScan.report;
+
+      // The base: a failure here costs only the comparison, never the scan.
+      let base = null;
+      if (tree) {
+        try {
+          if (!existsSync(join(tree.dir, relPath))) note = "The scanned path does not exist in the base commit, so there is nothing to compare with.";
+          else {
+            base = (await scanTree({ bin: opts.bin, top: tree.dir, relPath, outFile: join(out, "base-raw.json"), config, ignored }))?.report ?? null;
+            if (!base) note = "The base commit has no supported source files, so there is nothing to compare with.";
+          }
+        } catch (err) {
+          note = "The base commit could not be scanned, so no score change is shown.";
+          console.error("repo-sight: base scan failed:", cleanText(err?.message, 200));
+        }
+      }
+
+      const cmp = compareReports(base, head);
+
+      // The gate. The diff is read only when a function-length limit needs it.
+      let gate = NO_GATE;
+      if (config) {
+        let added = null;
+        if (config.maxFunctionLines !== null && baseSha && cmp.comparable) {
+          const diffText = await gitDiffText(top, baseSha);
+          if (diffText !== null) added = parseUnifiedDiff(diffText).files;
+        }
+        gate = evaluateGate({ config, cmp, head, base, added, hidden: headScan.hidden });
+      }
+      const gateFailed = gate.enabled && !gate.passed;
+      const common = { baseLabel, maxFindings: opts.maxFindings, gate };
+
+      // Files: the full head report and SARIF (for code scanning or a coding agent).
+      const jsonPath = resolve(cwd, opts.json || join(out, "repo-sight-report.json"));
+      writeFileSync(jsonPath, JSON.stringify(head));
+      let sarifPath = "";
+      if (opts.sarif || opts.writeSarif) {
+        sarifPath = resolve(cwd, opts.sarif || join(out, "repo-sight.sarif"));
+        writeFileSync(sarifPath, JSON.stringify(buildSarif(head)));
+      }
+
+      // Annotations: what failed the gate, then the new findings that matter most, on the changed lines.
+      if (inActions) for (const line of [...buildGateAnnotations(gate), ...buildAnnotations(cmp.newFindings)]) log(line);
+
+      // The pull request comment. Pull requests from forks get a read-only token: skip, say so in the summary.
+      let commentNote = "";
+      const commentBody = buildComment(cmp, { ...common, note });
+      const token = env.INPUT_GITHUB_TOKEN || env.GITHUB_TOKEN || "";
+      if (inActions && opts.comment && fromEvent.pr) {
+        if (fromEvent.fork) commentNote = "No comment was posted: pull requests from forks get a read-only token. The score is in this summary.";
+        else if (!token) commentNote = "No comment was posted: no token was given.";
+        else {
+          const status = await upsertComment({
+            fetchImpl,
+            token,
+            apiUrl: env.GITHUB_API_URL || "https://api.github.com",
+            repo: env.GITHUB_REPOSITORY,
+            pr: fromEvent.pr,
+            body: commentBody,
+          });
+          if (status === "failed") commentNote = "The comment could not be posted. The job needs permissions: pull-requests: write. The score is in this summary.";
+        }
+      }
+
+      const summary = commentNote ? buildComment(cmp, { ...common, note: [note, commentNote].filter(Boolean).join(" ") }) : commentBody;
+      if (inActions && env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${summary}\n`);
+      if (!inActions) log(summary.replace(/^<!--.*-->\n/, ""));
+
+      const h = summarize(head);
+      const outputs = {
+        score: h.score,
+        grade: h.grade,
+        "score-change": cmp.comparable ? cmp.scoreDelta : "",
+        "base-score": cmp.comparable ? cmp.base.score : "",
+        "new-findings": cmp.comparable ? cmp.newFindings.length : 0,
+        "fixed-findings": cmp.comparable ? cmp.fixed : 0,
+        gate: gate.enabled ? (gate.passed ? "pass" : "fail") : "none",
+        "report-path": jsonPath,
+        "sarif-path": sarifPath,
+        "engine-version": ENGINE_VERSION,
+      };
+      setOutputs(env, outputs);
+      if (gateFailed) {
+        const failed = gate.checks.filter((c) => c.status === "fail").map((c) => c.label).join("; ");
+        log(inActions ? `::error title=REPO-SIGHT gate::Gate failed: ${failed}` : `repo-sight: gate failed: ${failed}`);
+      }
+      return { exitCode: gateFailed ? 1 : 0, ...outputs, comparable: cmp.comparable, commentNote, gateResult: gate };
+    } finally {
+      await tree?.remove();
     }
-
-    const summary = commentNote ? buildComment(cmp, { ...common, note: [note, commentNote].filter(Boolean).join(" ") }) : commentBody;
-    if (inActions && env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${summary}\n`);
-    if (!inActions) log(summary.replace(/^<!--.*-->\n/, ""));
-
-    const h = summarize(head);
-    const outputs = {
-      score: h.score,
-      grade: h.grade,
-      "score-change": cmp.comparable ? cmp.scoreDelta : "",
-      "base-score": cmp.comparable ? cmp.base.score : "",
-      "new-findings": cmp.comparable ? cmp.newFindings.length : 0,
-      "fixed-findings": cmp.comparable ? cmp.fixed : 0,
-      "report-path": jsonPath,
-      "sarif-path": sarifPath,
-      "engine-version": ENGINE_VERSION,
-    };
-    setOutputs(env, outputs);
-    return { exitCode: 0, ...outputs, comparable: cmp.comparable, commentNote };
   } catch (err) {
     const message = err instanceof UserError ? err.message : "REPO-SIGHT could not finish the scan.";
     if (!(err instanceof UserError)) console.error("repo-sight: unexpected failure:", cleanText(err?.message, 200));
