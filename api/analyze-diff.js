@@ -32,6 +32,11 @@
 //     introducedTruncated: boolean,
 //     skipped:    [ { path, reason } ]
 //   }
+//
+// Second mode, same route (the Hobby plan caps a deployment at 12 functions, so no new file):
+// POST /api/analyze-diff with { "mode": "verify", ... } checks ONE fix deterministically.
+// Body: { mode: "verify", path, fp, before, after | patch }  -- see api/_lib/verify.js for the
+// verdicts (verified / still_present / regressed / target_not_found) and the stated limits.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdir, readFile, rm, readdir, stat, writeFile } from "node:fs/promises";
@@ -39,6 +44,8 @@ import { join, dirname, extname, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { enrichReport, scoreOf } from "./_lib/enrich.js";
 import { parseUnifiedDiff, safeRelPath, splitViolationsByDiff } from "./_lib/diff.js";
+import { validateVerifyBody, compareVerify, VERIFY_SCHEMA_VERSION } from "./_lib/verify.js";
+import { ENGINE_VERSION } from "./_lib/engineVersion.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -179,6 +186,11 @@ export default async function handler(req, res) {
     return;
   }
 
+  if (req.body?.mode === "verify") {
+    await handleVerify(req, res);
+    return;
+  }
+
   const checked = validateBody(req.body);
   if (checked.error) {
     res.status(checked.error.status).json({ error: checked.error.message });
@@ -255,6 +267,57 @@ export default async function handler(req, res) {
     filesAnalyzed: 0,
     addedLines: 0,
   }));
+}
+
+// Verify mode: scan the file BEFORE and AFTER the change (two engine runs in parallel, each in its
+// own /tmp/scan-<id>/src so fingerprints match), then compare finding sets. Stateless like the
+// rest of this route: nothing stored, source deleted before the response goes out.
+async function handleVerify(req, res) {
+  const checked = validateVerifyBody(req.body);
+  if (checked.error) {
+    res.status(checked.error.status).json({ error: checked.error.message });
+    return;
+  }
+  const { path, before, after, fp } = checked;
+
+  await cleanStaleTmpDirs();
+  const mk = () => {
+    const workDir = join("/tmp", `scan-${randomUUID()}`);
+    return { workDir, srcDir: join(workDir, "src"), reportPath: join(workDir, "report.json") };
+  };
+  const a = mk();
+  const b = mk();
+  try {
+    await Promise.all([mkdir(a.srcDir, { recursive: true }), mkdir(b.srcDir, { recursive: true })]);
+    const [beforeV, afterV] = await withDeadline(
+      Promise.all([
+        runPipeline({ srcDir: a.srcDir, reportPath: a.reportPath, toWrite: new Map([[path, before]]) }),
+        runPipeline({ srcDir: b.srcDir, reportPath: b.reportPath, toWrite: new Map([[path, after]]) }),
+      ]),
+      OVERALL_TIMEOUT_MS
+    );
+    const result = compareVerify(beforeV, afterV, fp, (list) => enrichReport({ violations: list }));
+    res.status(200).json({
+      schemaVersion: VERIFY_SCHEMA_VERSION,
+      mode: "verify",
+      engineVersion: ENGINE_VERSION,
+      path,
+      fp,
+      ...result,
+    });
+  } catch (err) {
+    console.error("Verify error:", err);
+    const timedOut =
+      err instanceof PipelineTimeoutError || err?.code === "ETIMEDOUT" || err?.killed;
+    res.status(500).json({
+      error: timedOut ? "Verification timed out. Try a smaller file." : "Verification failed.",
+    });
+  } finally {
+    await Promise.all([
+      rm(a.workDir, { recursive: true, force: true }).catch(() => {}),
+      rm(b.workDir, { recursive: true, force: true }).catch(() => {}),
+    ]);
+  }
 }
 
 function buildResponse({ introduced, preexisting, skipped, filesInDiff, filesAnalyzed, addedLines }) {
