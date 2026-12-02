@@ -388,3 +388,63 @@ test("self-test workflow: runs ./ with full history, never blocks", () => {
   assert.match(y, /pull-requests: write/);
   assert.equal(/pull_request_target/.test(y), false);
 });
+
+// ---- dependency cycles (V3 item 11) --------------------------------------------------------------------
+const cyc = (over = {}) => ({ introducedTotal: 1, resolved: 0, headTotal: 1, baseTotal: 0, introduced: [{ status: "new", size: 3, files: ["a.h", "b.h", "c.h"], filesTruncated: false, loop: ["a.h", "b.h", "c.h", "a.h"], addedFiles: [] }], ...over });
+
+test("comment: a new dependency cycle shows its loop; none, or no base, shows nothing", () => {
+  const cmp = compareReports(null, summarize({}) && { files: [], violations: [] });
+  const withCycle = buildComment(cmp, { cycles: cyc() });
+  assert.match(withCycle, /### New dependency cycle\n/);
+  assert.match(withCycle, /New cycle \(3 files\): `a\.h` → `b\.h` → `c\.h` → `a\.h`/);
+  assert.match(withCycle, /C, C\+\+ and Java/, "says what the graph covers");
+  assert.equal(buildComment(cmp, { cycles: cyc({ introducedTotal: 0, introduced: [] }) }).includes("dependency cycle"), false);
+  assert.equal(buildComment(cmp, { cycles: null }).includes("dependency cycle"), false);
+});
+
+test("comment: a grown cycle names the files that joined it, long loops and many cycles are cut", () => {
+  const grown = { status: "grown", size: 9, files: [], filesTruncated: false, loop: Array.from({ length: 14 }, (_, i) => `f${i}.h`), addedFiles: ["n1.h", "n2.h", "n3.h", "n4.h"] };
+  const many = cyc({ introducedTotal: 8, introduced: [grown, ...Array(6).fill({ ...grown, status: "new", addedFiles: [] })] });
+  const body = buildComment(compareReports(null, { files: [], violations: [] }), { cycles: many });
+  assert.match(body, /### New dependency cycles\n/);
+  assert.match(body, /Cycle grew \(9 files\):.*…\(\+5\) · added `n1\.h`, `n2\.h`, `n3\.h`, \+1 more/);
+  assert.match(body, /…and 3 more\./);
+});
+
+test("comment: a hostile path in a cycle cannot break out of its code span", () => {
+  const evil = "x`](http://evil)\n<img src=x onerror=1>.h";
+  const body = buildComment(compareReports(null, { files: [], violations: [] }), { cycles: cyc({ introduced: [{ status: "new", size: 2, files: [evil], filesTruncated: false, loop: [evil, "b.h", evil], addedFiles: [] }] }) });
+  const line = body.split("\n").find((l) => l.startsWith("- New cycle"));
+  assert.ok(line && !line.includes("\n") && !line.includes("`](") , line);
+});
+
+test("e2e: a change that makes two headers include each other says so, and the output counts it", { skip: !CAN_RUN }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "rs-cyc-"));
+  git(dir, "init", "-q", "-b", "main");
+  writeFileSync(join(dir, "a.h"), "int a();\n");
+  writeFileSync(join(dir, "b.h"), '#include "a.h"\nint b();\n');
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "base");
+  const base = git(dir, "rev-parse", "HEAD");
+  writeFileSync(join(dir, "a.h"), '#include "b.h"\nint a();\n');
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "head");
+
+  const { env } = actionsEnv(dir, { base });
+  const { calls, fetchImpl } = ghFake((u, init) => (init.method === "GET" ? ok([]) : ok({})));
+  const r = await run({ env, fetchImpl, log: () => {} });
+  assert.equal(r.exitCode, 0);
+  assert.equal(outputs(env.GITHUB_OUTPUT)["new-cycles"], "1");
+  const post = calls.find((c) => c.method === "POST");
+  assert.match(post.body.body, /### New dependency cycle\n/);
+  assert.match(post.body.body, /`a\.h` → `b\.h` → `a\.h`/);
+
+  // The same cycle on both sides is old debt: reported as 0 new.
+  writeFileSync(join(dir, "c.h"), "int c();\n");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "unrelated");
+  const second = actionsEnv(dir, { base: git(dir, "rev-parse", "HEAD~1") });
+  const r2 = await run({ env: second.env, fetchImpl: ghFake((u, init) => (init.method === "GET" ? ok([]) : ok({}))).fetchImpl, log: () => {} });
+  assert.equal(r2.exitCode, 0);
+  assert.equal(outputs(second.env.GITHUB_OUTPUT)["new-cycles"], "0");
+});
