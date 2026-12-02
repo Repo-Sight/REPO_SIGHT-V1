@@ -195,12 +195,37 @@ function hotspotLines(hot) {
   return out;
 }
 
+// Dependency cycles this change introduced (api/_lib/cycles.js cycleChanges()). Nothing when there are none.
+const CYCLE_ROWS = 5;
+function cycleLines(cyc) {
+  if (!cyc || !(cyc.introducedTotal > 0)) return [];
+  const n = cyc.introducedTotal;
+  const out = [
+    `### New dependency ${n === 1 ? "cycle" : "cycles"}`,
+    "",
+    `Files in a cycle depend on each other, so none of them can be changed, built or tested alone. Dependencies are read from C, C++ and Java includes and imports.`,
+    "",
+  ];
+  for (const c of cyc.introduced.slice(0, CYCLE_ROWS)) {
+    const shown = c.loop.slice(0, 9);
+    const more = c.loop.length - shown.length;
+    const chain = shown.map((p) => code(p, 80)).join(" → ") + (more > 0 ? ` → …(+${more})` : "");
+    const added = c.status === "grown" && c.addedFiles.length
+      ? ` · added ${c.addedFiles.slice(0, 3).map((p) => code(p, 60)).join(", ")}${c.addedFiles.length > 3 ? `, +${c.addedFiles.length - 3} more` : ""}`
+      : "";
+    out.push(`- ${c.status === "new" ? "New cycle" : "Cycle grew"} (${c.size} files): ${chain}${added}`);
+  }
+  if (n > CYCLE_ROWS) out.push(`- …and ${n - CYCLE_ROWS} more.`);
+  out.push("");
+  return out;
+}
+
 /**
  * Markdown for the PR comment and the job summary.
  *   cmp   compareReports() result
- *   opts  { baseLabel, maxFindings, note, gate, hotspots }
+ *   opts  { baseLabel, maxFindings, note, gate, hotspots, cycles }
  */
-export function buildComment(cmp, { baseLabel = "", maxFindings = 10, note = "", gate = null, hotspots = null } = {}) {
+export function buildComment(cmp, { baseLabel = "", maxFindings = 10, note = "", gate = null, hotspots = null, cycles = null } = {}) {
   const h = cmp.head;
   const lines = [COMMENT_MARKER];
   const max = Math.max(0, Math.min(50, Math.floor(num(maxFindings))));
@@ -231,6 +256,7 @@ export function buildComment(cmp, { baseLabel = "", maxFindings = 10, note = "",
     lines.push(note || "No base commit to compare with, so no score change is shown.", "");
   }
   if (gate?.enabled) lines.push(...gateLines(gate));
+  if (cycles) lines.push(...cycleLines(cycles));
   if (hotspots) lines.push(...hotspotLines(hotspots));
   if (note && cmp.comparable) lines.push(`> ${cleanText(note, 300)}`, "");
   lines.push(
