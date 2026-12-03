@@ -16,7 +16,7 @@ import { dirname, join, sep } from "node:path";
 import { promisify } from "node:util";
 import { relativize, summarize } from "../../action/lib/core.mjs";
 import { runEngine, UserError } from "../../action/lib/runtime.mjs";
-import { findCycles } from "../../api/_lib/cycles.js";
+import { CYCLE_COVERAGE_NOTE, findCycles } from "../../api/_lib/cycles.js";
 import { safeRelPath } from "../../api/_lib/diff.js";
 import { enrichReport, scoreOf } from "../../api/_lib/enrich.js";
 import { ENGINE_VERSION } from "../../api/_lib/engineVersion.js";
@@ -142,7 +142,7 @@ export function createTools({ root, bin, deps = {} }) {
           total: cyc.total,
           graphEdges: cyc.edges,
           top: cyc.cycles.slice(0, 3).map((c) => ({ size: c.size, loop: c.loop.slice(0, 12) })),
-          note: "Dependencies are read from C, C++ and Java includes and imports only.",
+           note: CYCLE_COVERAGE_NOTE,
         },
       };
     });
