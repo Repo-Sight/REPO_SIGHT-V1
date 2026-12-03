@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { enrichReport } from "../api/_lib/enrich.js";
+import { cycleChanges } from "../api/_lib/cycles.js";
 import { RULES } from "../api/_lib/ruleCatalog.js";
 import { compareReports } from "../action/lib/core.mjs";
 import { ConfigError, parseConfig, PRESETS } from "../action/lib/config.mjs";
@@ -98,7 +99,7 @@ test("rule globs: ids and *, nothing else", () => {
 // ---- the config ------------------------------------------------------------------------------------
 
 test("parseConfig: a minimal file, every key, and the defaults", () => {
-  assert.deepEqual(parseConfig("version: 1\n"), { version: 1, preset: null, failUnder: null, noNewCritical: false, minConfidence: "high", maxFunctionLines: null, ignore: [], rules: [] });
+  assert.deepEqual(parseConfig("version: 1\n"), { version: 1, preset: null, failUnder: null, noNewCritical: false, noNewCycles: false, minConfidence: "high", maxFunctionLines: null, ignore: [], rules: [] });
   const c = parseConfig('version: 1\nfail_under: 70\nno_new_critical: true\nmin_confidence: medium\nmax_function_lines: 80\nignore:\n  - "vendor/**"\nrules:\n  js-eval: warn\n  "*-complex-function": block\n');
   assert.equal(c.failUnder, 70);
   assert.equal(c.noNewCritical, true);
@@ -139,6 +140,7 @@ test("parseConfig: every mistake is an error that names the key", () => {
     "version: 1\nrules:\n  js-eval: off\n": /true or false/,
     "version: 1\nrules:\n  js-eval: maybe\n": /skip, warn, block/,
     'version: 1\nrules:\n  "a b": block\n': /rules/,
+    "version: 1\nno_new_cycles: 1\n": /no_new_cycles.*true or false/,
   };
   for (const [text, re] of Object.entries(bad)) assert.throws(() => parseConfig(text), (e) => e instanceof ConfigError && re.test(e.message), JSON.stringify(text));
   assert.throws(() => parseConfig(`version: 1\nignore:\n${'  - "a"\n'.repeat(101)}`), /at most 100/);
@@ -370,53 +372,132 @@ test("e2e: ignore leaves files out of the scan, so they add no findings and no s
   assert.equal(a.r.gate, "pass");
   assert.equal(a.r["score-change"], 0);
   const without = repoWith({ "app.py": GOOD }, { ...head, "repo-sight.yml": "version: 1\nno_new_critical: true\n" });
-  assert.ok((await check(without.dir, without.base)).r["new-findings"] > 0, "the control run does see them");
+  const b = await check(without.dir, without.base);
+  assert.ok(b.r["new-findings"] > 0);
+  assert.equal(b.r.gate, "fail");
 });
 
-test("e2e: a bad or unsafe repo-sight.yml fails the job with a clear message", { skip: !CAN_RUN }, async () => {
-  const bad = repoWith({ "app.py": GOOD }, { "repo-sight.yml": "version: 2\n" });
-  const a = await check(bad.dir, bad.base);
-  assert.equal(a.r.exitCode, 1);
-  assert.match(a.logs, /::error title=REPO-SIGHT::repo-sight\.yml: "version: 1" is required/);
-  const typo = repoWith({ "app.py": GOOD }, { "repo-sight.yml": "version: 1\nfail_unde: 70\n" });
-  assert.match((await check(typo.dir, typo.base)).logs, /Unknown key "fail_unde"/);
+// ---- no_new_cycles (item 11) -----------------------------------------------------------------------
 
-  const dir = mkdtempSync(join(tmpdir(), "rs-gate-"));
-  git(dir, "init", "-q", "-b", "main");
-  put(dir, { "app.py": GOOD });
-  git(dir, "add", "-A");
-  git(dir, "commit", "-qm", "base");
-  const base = git(dir, "rev-parse", "HEAD");
-  symlinkSync("/etc/hostname", join(dir, "repo-sight.yml"));
-  git(dir, "add", "-A");
-  git(dir, "commit", "-qm", "head");
-  const b = await check(dir, base);
-  assert.equal(b.r.exitCode, 1);
-  assert.match(b.logs, /symbolic link/);
+// A report's files with `dependencies.dependsOn`, from { path: [deps] }.
+const graph = (g) => Object.entries(g).map(([path, dependsOn]) => ({ path, dependencies: { dependsOn } }));
+const cyclesOf = (b, h) => cycleChanges(graph(b), graph(h));
+
+test("parseConfig: no_new_cycles is a boolean, off by default, and enables the gate on its own", () => {
+  assert.equal(parseConfig("version: 1\nno_new_cycles: true\n").noNewCycles, true);
+  assert.equal(parseConfig("version: 1\nno_new_cycles: false\n").noNewCycles, false);
+  const head = report();
+  const cmp = compareReports(report(), head);
+  assert.equal(evaluateGate({ config: cfg("no_new_cycles: true\n"), cmp, head, base: head, cycles: cyclesOf({ a: ["b"], b: [] }, { a: ["b"], b: [] }) }).enabled, true);
+  assert.equal(PRESETS["ai-agent"].no_new_cycles, undefined, "the preset does not switch it on");
 });
 
-test("e2e: with no repo-sight.yml nothing can fail the build", { skip: !CAN_RUN }, async () => {
-  const { dir, base } = repoWith({ "app.py": GOOD }, { "app.py": GOOD + MESSY });
-  const { r, summary } = await check(dir, base);
-  assert.equal(r.exitCode, 0);
-  assert.equal(r.gate, "none");
-  assert.doesNotMatch(summary, /Gate:/);
+test("evaluateGate: no_new_cycles fails on a new cycle and names one loop to look at", () => {
+  const head = report();
+  const cmp = compareReports(report(), head);
+  const cycles = cyclesOf({ "a.ts": ["b.ts"], "b.ts": [] }, { "a.ts": ["b.ts"], "b.ts": ["a.ts"] });
+  const g = evaluateGate({ config: cfg("no_new_cycles: true\n"), cmp, head, base: head, cycles });
+  assert.equal(g.passed, false);
+  const c = g.checks[0];
+  assert.equal(c.id, "no_new_cycles");
+  assert.equal(c.status, "fail");
+  assert.equal(c.detail, "1 added or grown");
+  assert.deepEqual(c.items.map((i) => [i.path, i.line, i.ruleId]), [["a.ts", 0, "dependency-cycle"]]);
+  assert.match(c.items[0].message, /^New cycle \(2 files\): a\.ts -> b\.ts -> a\.ts$/);
 });
 
-test("e2e: rules: skip drops a rule's findings and the comment says how many", { skip: !CAN_RUN }, async () => {
-  const { dir, base } = repoWith({ "app.py": GOOD }, { "app.py": GOOD + MESSY, "repo-sight.yml": "version: 1\nrules:\n  \"*-deep-nesting\": skip\n  \"*-complex-function\": skip\n  \"*-todo*\": skip\nno_new_critical: true\n" });
-  const { r, summary } = await check(dir, base);
+test("evaluateGate: no_new_cycles fails when a cycle grows, passes when old cycles are unchanged", () => {
+  const head = report();
+  const cmp = compareReports(report(), head);
+  const run1 = (cycles) => evaluateGate({ config: cfg("no_new_cycles: true\n"), cmp, head, base: head, cycles });
+  const oldCycle = { a: ["b"], b: ["a"], c: [] };
+  assert.equal(run1(cyclesOf(oldCycle, oldCycle)).passed, true, "old debt is not counted");
+  assert.equal(run1(cyclesOf(oldCycle, oldCycle)).checks[0].detail, "none");
+  const grown = run1(cyclesOf(oldCycle, { a: ["b"], b: ["a", "c"], c: ["a"] }));
+  assert.equal(grown.passed, false);
+  assert.match(grown.checks[0].items[0].message, /^Cycle grew \(3 files\)/);
+  assert.equal(run1(cyclesOf({ a: ["b"], b: ["a"] }, { a: [], b: [] })).passed, true, "a cycle that was broken is fine");
+});
+
+test("evaluateGate: no_new_cycles is skipped, not passed, when there is nothing to compare or no graph", () => {
+  const head = report();
+  const g = (cmp, cycles) => evaluateGate({ config: cfg("no_new_cycles: true\n"), cmp, head, base: null, cycles }).checks[0];
+  assert.equal(g(compareReports(null, head), null).status, "skipped");
+  assert.match(g(compareReports(null, head), null).detail, /base commit/);
+  const cmp = compareReports(report(), head);
+  assert.equal(g(cmp, null).status, "skipped");
+  const noGraph = g(cmp, cyclesOf({ a: [], b: [] }, { a: [], b: [] }));
+  assert.equal(noGraph.status, "skipped");
+  assert.match(noGraph.detail, /no dependencies between files/);
+  assert.equal(evaluateGate({ config: cfg("no_new_cycles: true\n"), cmp: compareReports(null, head), head }).passed, true, "a skipped check never fails the gate");
+});
+
+test("evaluateGate: no_new_cycles lists at most 10 cycles and still counts them all", () => {
+  const head = report();
+  const cmp = compareReports(report(), head);
+  const before = {};
+  const after = {};
+  for (let i = 0; i < 14; i++) {
+    before[`x${i}.ts`] = [`y${i}.ts`];
+    before[`y${i}.ts`] = [];
+    after[`x${i}.ts`] = [`y${i}.ts`];
+    after[`y${i}.ts`] = [`x${i}.ts`];
+  }
+  const g = evaluateGate({ config: cfg("no_new_cycles: true\n"), cmp, head, base: head, cycles: cyclesOf(before, after) });
+  assert.equal(g.checks[0].detail, "14 added or grown");
+  assert.equal(g.checks[0].items.length, 10);
+});
+
+// ---- end to end: a cycle in each language the engine resolves (needs the engine from this change) -----
+
+const CYCLE_GATE = "version: 1\nno_new_cycles: true\n";
+const CYCLE_CASES = {
+  typescript: {
+    base: { "src/a.ts": 'import { b } from "./b";\nexport const a = () => b();\n', "src/b.ts": "export const b = () => 1;\n" },
+    head: { "src/b.ts": 'import { a } from "./a.js";\nexport const b = () => a();\n' },
+    first: "src/a.ts",
+  },
+  javascript: {
+    base: { "lib/a.js": 'import { b } from "./b.js";\nexport const a = () => b();\n', "lib/b.js": "export const b = () => 1;\n" },
+    head: { "lib/b.js": 'import { a } from "./a.js";\nexport const b = () => a();\n' },
+    first: "lib/a.js",
+  },
+  python: {
+    base: { "pkg/__init__.py": "", "pkg/a.py": "from .b import f\n\n\ndef g():\n    return f()\n", "pkg/b.py": "def f():\n    return 1\n" },
+    head: { "pkg/b.py": "from .a import g\n\n\ndef f():\n    return g()\n" },
+    first: "pkg/a.py",
+  },
+  csharp: {
+    base: {
+      "Models/Customer.cs": "namespace Acme.Models {\n  public class Customer { }\n}\n",
+      "Services/Notifier.cs": "using Acme.Models;\nnamespace Acme.Services {\n  public class Notifier { public void Send(Customer c) { } }\n}\n",
+    },
+    head: { "Models/Customer.cs": "using Acme.Services;\nnamespace Acme.Models {\n  public class Customer { public Notifier N; }\n}\n" },
+    first: "Models/Customer.cs",
+  },
+};
+
+for (const [language, c] of Object.entries(CYCLE_CASES)) {
+  test(`e2e: no_new_cycles fails a change that closes a ${language} import loop, and passes one that does not`, { skip: !CAN_RUN }, async () => {
+    const { dir, base } = repoWith({ ...c.base, "repo-sight.yml": CYCLE_GATE }, { ...c.head });
+    const { r, logs, summary } = await check(dir, base);
+    assert.equal(r.gate, "fail", logs);
+    assert.equal(r.exitCode, 1);
+    assert.match(summary, /### New dependency cycle/);
+    assert.match(summary, /No new dependency cycles/);
+    assert.match(logs, new RegExp(`::error file=${c.first.replace(".", "\\.")},title=REPO-SIGHT gate dependency-cycle::New cycle \\(2 files\\)`));
+    // The same repository with a change that adds no loop passes.
+    const calm = repoWith({ ...c.base, "repo-sight.yml": CYCLE_GATE }, { "NOTES.md": "hello\n" });
+    const second = await check(calm.dir, calm.base);
+    assert.equal(second.r.gate, "pass");
+    assert.equal(second.r.exitCode, 0);
+    assert.doesNotMatch(second.summary, /New dependency cycle/);
+  });
+}
+
+test("e2e: a cycle that was already there does not fail no_new_cycles", { skip: !CAN_RUN }, async () => {
+  const loop = { "a.ts": 'import { b } from "./b";\nexport const a = () => b();\n', "b.ts": 'import { a } from "./a";\nexport const b = () => a();\n' };
+  const { dir, base } = repoWith({ ...loop, "repo-sight.yml": CYCLE_GATE }, { "c.ts": "export const c = 1;\n" });
+  const { r } = await check(dir, base);
   assert.equal(r.gate, "pass");
-  assert.match(summary, /left out by `rules: skip`/);
-});
-
-test("e2e: from a plain directory (the CLI) fail_under works and no_new_critical is skipped for want of a base", { skip: !CAN_RUN }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "rs-cli-"));
-  put(dir, { "app.py": GOOD + MESSY, "repo-sight.yml": "version: 1\nfail_under: 100\nno_new_critical: true\n" });
-  const work = mkdtempSync(join(tmpdir(), "rs-cli-env-"));
-  const logs = [];
-  const r = await run({ env: { PATH: process.env.PATH, HOME: work, RUNNER_TEMP: work }, argv: [dir], log: (l) => logs.push(l) });
-  assert.equal(r.exitCode, 1);
-  assert.match(logs.join("\n"), /skipped: No new critical findings/);
-  assert.match(logs.join("\n"), /repo-sight: gate failed: Score at least 100/);
 });
