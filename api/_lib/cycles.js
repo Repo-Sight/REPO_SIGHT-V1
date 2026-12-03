@@ -4,17 +4,20 @@
 // other, directly or through others: change one and you may have to touch the rest, and none of
 // them can be built, tested or understood alone.
 //
-// No engine change: the engine already writes each file's `dependencies.dependsOn` into the JSON
-// report, and a cycle is a strongly connected component of size 2 or more in that graph. This
-// module finds them (iterative Tarjan, so a 40,000-file repository cannot overflow the call stack)
-// and compares a base report with a head report to say which cycles a change introduced.
+// The engine writes each file's `dependencies.dependsOn` into the JSON report, and a cycle is a
+// strongly connected component of size 2 or more in that graph. This module finds them (iterative
+// Tarjan, so a 40,000-file repository cannot overflow the call stack) and compares a base report
+// with a head report to say which cycles a change introduced.
 //
 // Pure module: no I/O, never throws on junk input, output is deterministic (sorted by path).
 //
-// Coverage follows the engine's graph, not this module: today it resolves C and C++ `#include`
-// and Java `import` to files in the scan. Cycles among JavaScript, TypeScript, Python or C# files
-// are not seen because the engine writes no edges for them. `edges` in the result says how many
-// edges the scan had, so a caller can tell "no cycles" from "no graph".
+// Coverage follows the engine's graph, not this module (see docs/cycles.md): C, C++ and Java
+// includes and imports by file name; JavaScript and TypeScript relative imports; Python imports;
+// C# types a file uses from namespaces it can see. `edges` in the result says how many edges the
+// scan had, so a caller can tell "no cycles" from "no graph".
+// One sentence for people: what the graph reads and what it does not.
+export const CYCLE_COVERAGE_NOTE =
+  "Dependencies are read from C, C++ and Java includes and imports, JavaScript and TypeScript relative imports, Python imports and C# type use. Packages, path aliases, require() and re-exports are not followed.";
 export const MAX_CYCLES = 50;
 export const MAX_FILES_LISTED = 20;
 
@@ -202,5 +205,8 @@ export function cycleChanges(baseFiles, headFiles) {
     resolved,
     headTotal: head.comps.length,
     baseTotal: base.comps.length,
+    // File-to-file dependencies in each scan: 0 means there was no graph, not that the code is cycle-free.
+    headEdges: head.edges,
+    baseEdges: base.edges,
   };
 }
