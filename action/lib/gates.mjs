@@ -3,6 +3,8 @@
 // REPO-SIGHT gates (V3 plan, item 8): decides pass or fail. Pure: no I/O, never throws on junk.
 //
 // What blocks, and what deliberately does not:
+//   * `no_new_cycles` fails when the change adds a dependency cycle or lets one swallow a file or another
+//     cycle (api/_lib/cycles.js cycleChanges). Cycles that were already there are not counted.
 //   * Only NEW findings (not in the base, matched by fingerprint) can block. Old debt is a warning at
 //     most, because failing every old function teaches people to ignore the check.
 //   * The default bar is a critical finding the engine is highly sure about (token-based engine: one
@@ -102,10 +104,10 @@ export const NO_GATE = Object.freeze({ enabled: false, passed: true, checks: [],
  *   hidden   findings dropped by `rules: skip` (shown so nobody wonders where they went)
  * -> { enabled, passed, checks: [{ id, label, status: pass|fail|skipped, detail, items, warnings }], hidden }
  */
-export function evaluateGate({ config, cmp, head, base = null, added = null, hidden = 0 }) {
+export function evaluateGate({ config, cmp, head, base = null, added = null, hidden = 0, cycles = null }) {
   if (!config) return NO_GATE;
   const blockRules = (config.rules ?? []).some((r) => r.mode === "block");
-  const enabled = config.failUnder !== null || config.noNewCritical || config.maxFunctionLines !== null || blockRules;
+  const enabled = config.failUnder !== null || config.noNewCritical || config.noNewCycles || config.maxFunctionLines !== null || blockRules;
   if (!enabled) return { ...NO_GATE, hidden };
   const checks = [];
   const add = (c) => checks.push({ items: [], warnings: 0, ...c });
@@ -128,6 +130,27 @@ export function evaluateGate({ config, cmp, head, base = null, added = null, hid
         detail: blocking.length ? `${blocking.length} new` : "none",
         items: blocking.slice(0, MAX_ITEMS).map(item),
         warnings: critical.length - blocking.length,
+      });
+    }
+  }
+
+  if (config.noNewCycles) {
+    const label = "No new dependency cycles";
+    if (!cmp.comparable || !cycles) add({ id: "no_new_cycles", label, status: "skipped", detail: "needs a base commit to compare with" });
+    else if (!(cycles.headEdges > 0)) add({ id: "no_new_cycles", label, status: "skipped", detail: "the scan found no dependencies between files" });
+    else {
+      const n = cycles.introducedTotal;
+      add({
+        id: "no_new_cycles",
+        label,
+        status: n > 0 ? "fail" : "pass",
+        detail: n > 0 ? `${n} added or grown` : "none",
+        items: cycles.introduced.slice(0, MAX_ITEMS).map((c) => ({
+          path: c.loop[0],
+          line: 0,
+          ruleId: "dependency-cycle",
+          message: `${c.status === "new" ? "New cycle" : "Cycle grew"} (${c.size} files): ${c.loop.slice(0, 6).join(" -> ")}${c.loop.length > 6 ? " -> ..." : ""}`,
+        })),
       });
     }
   }
