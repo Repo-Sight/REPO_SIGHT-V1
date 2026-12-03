@@ -1,6 +1,7 @@
 #include "metrics/MetricsEngine.h"
 
 #include "common/UnanalyzedLanguageNames.h"
+#include "metrics/ImportResolver.h"
 #include "lexer/Token.h"
  
 #include <algorithm>
@@ -500,11 +501,44 @@ DependencyGraph MetricsEngine::buildDependencyGraph() const {
  
     std::vector<std::set<std::string>> dependsOnSets(graph.files.size());
     std::vector<std::set<std::string>> dependedOnBySets(graph.files.size());
- 
+
+    const auto addEdge = [&](std::size_t from, std::size_t to) {
+        if (from == to) return;
+        dependsOnSets[from].insert(graph.files[to].path);
+        dependedOnBySets[to].insert(graph.files[from].path);
+    };
+
+    // JavaScript, TypeScript, Python and C# name files in their own ways (relative paths, dotted modules,
+    // namespaces); ImportResolver.h has the rules. C, C++ and Java stay on the suffix matching below.
+    std::vector<std::string> graphPaths;
+    graphPaths.reserve(graph.files.size());
+    for (const auto& f : graph.files) graphPaths.push_back(f.path);
+    const PathIndex pathIndex(graphPaths);
+    std::vector<CSharpFile> csharpFiles;
+
     for (const auto& [srcPath, fm] : m_files) {
         const auto srcIdxIt = indexByPath.find(srcPath);
         if (srcIdxIt == indexByPath.end()) continue;
         const std::size_t srcIdx = srcIdxIt->second;
+
+        if (fm.language == "javascript" || fm.language == "typescript") {
+            for (const auto& target : fm.includeTargets) {
+                const std::size_t j = resolveJsImport(pathIndex, srcPath, fm.language, target);
+                if (j != PathIndex::npos) addEdge(srcIdx, j);
+            }
+            continue;
+        }
+        if (fm.language == "python") {
+            for (const auto& target : fm.includeTargets) {
+                const std::size_t j = resolvePythonImport(pathIndex, srcPath, target);
+                if (j != PathIndex::npos) addEdge(srcIdx, j);
+            }
+            continue;
+        }
+        if (fm.language == "csharp") {
+            csharpFiles.push_back(CSharpFile{srcIdx, &fm});
+            continue;
+        }
  
         for (const auto& target : fm.includeTargets) {
             bool resolved = false;
@@ -524,6 +558,8 @@ DependencyGraph MetricsEngine::buildDependencyGraph() const {
             }
         }
     }
+
+    for (const auto& [from, to] : resolveCSharpEdges(csharpFiles)) addEdge(from, to);
  
     for (std::size_t i = 0; i < graph.files.size(); ++i) {
         graph.files[i].dependsOn.assign(dependsOnSets[i].begin(), dependsOnSets[i].end());
