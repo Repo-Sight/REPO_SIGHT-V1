@@ -15,7 +15,7 @@ inputs:
     required: false
     default: ""
   comment:
-    description: Post (and keep updating) one comment on the pull request. Needs "pull-requests: write". Never posted for pull requests from forks.
+    description: 'Post (and keep updating) one comment on the pull request. Needs "pull-requests: write". Never posted for pull requests from forks.'
     required: false
     default: "true"
   max-findings:
@@ -27,11 +27,11 @@ inputs:
     required: false
     default: "true"
   upload-sarif:
-    description: Upload the SARIF file to GitHub code scanning. Needs "security-events: write"; on private repositories it needs GitHub code scanning to be available.
+    description: 'Upload the SARIF file to GitHub code scanning. Needs "security-events: write"; on private repositories it needs GitHub code scanning to be available.'
     required: false
     default: "false"
   github-token:
-    description: Token used to post the comment. The default is enough when the job has "pull-requests: write".
+    description: 'Token used to post the comment. The default is enough when the job has "pull-requests: write".'
     required: false
     default: ${{ github.token }}
 
@@ -60,8 +60,8 @@ outputs:
   hotspots-touched:
     description: How many of the repository's top 10 hotspots (complexity x how often a file changes) this change touches. Empty when there is no base, no full git history, or no diff.
     value: ${{ steps.scan.outputs.hotspots-touched }}
-    new-cycles:
-    description: How many dependency cycles this change added or grew (files that depend on each other). Empty when there is no base to compare with. Read from C, C++ and Java includes and imports.
+  new-cycles:
+    description: How many dependency cycles this change added or grew (files that depend on each other). Empty when there is no base to compare with. Read from C, C++ and Java includes and imports, JavaScript and TypeScript relative imports, Python imports and C# type use.
     value: ${{ steps.scan.outputs.new-cycles }}
   report-path:
     description: Full JSON report of the scanned code.
