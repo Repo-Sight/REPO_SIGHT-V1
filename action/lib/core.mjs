@@ -8,6 +8,7 @@
 // UNTRUSTED text: it ends up in a pull request comment and in workflow commands. It is cleaned here
 // and only ever written inside code spans, never as markup.
 import { HOTSPOT_RANK_LIMIT } from "./hotspots.mjs";
+import { CYCLE_COVERAGE_NOTE } from "../../api/_lib/cycles.js";
 import { scoreOf } from "../../api/_lib/enrich.js";
 
 export const COMMENT_MARKER = "<!-- repo-sight-action -->";
@@ -203,7 +204,7 @@ function cycleLines(cyc) {
   const out = [
     `### New dependency ${n === 1 ? "cycle" : "cycles"}`,
     "",
-    `Files in a cycle depend on each other, so none of them can be changed, built or tested alone. Dependencies are read from C, C++ and Java includes and imports.`,
+    `Files in a cycle depend on each other, so none of them can be changed, built or tested alone. ${CYCLE_COVERAGE_NOTE}`,
     "",
   ];
   for (const c of cyc.introduced.slice(0, CYCLE_ROWS)) {
