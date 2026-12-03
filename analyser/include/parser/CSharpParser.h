@@ -157,6 +157,9 @@ private:
     void handleVariableDecl(std::size_t identIdx);
     void tryRecordClass(std::size_t kwIdx, const std::string& kwValue);
 
+    // Notes the identifier at `idx` as a possible type reference (see FileMetrics::typeRefHashes).
+    void collectTypeReference(std::size_t idx);
+
     // True when the token immediately before idx is one of C#'s built-in
     // value-type keywords (int, bool, double, ...) -- see the class
     // comment's '?' disambiguation note for why this is the one lookback
