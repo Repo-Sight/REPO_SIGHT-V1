@@ -1,5 +1,8 @@
 #include "parser/CSharpParser.h"
 
+#include "common/NameHash.h"
+
+#include <algorithm>
 #include <unordered_set>
 #include <utility>
 
@@ -26,6 +29,11 @@ FileMetrics CSharpParser::analyze() {
     }
 
     m_result.maxNestingDepth = m_braceAnalyzer.maxDepth();
+    std::sort(m_result.typeRefHashes.begin(), m_result.typeRefHashes.end());
+    m_result.typeRefHashes.erase(
+        std::unique(m_result.typeRefHashes.begin(), m_result.typeRefHashes.end()),
+        m_result.typeRefHashes.end());
+    m_result.typeRefHashes.shrink_to_fit();
     return m_result;
 }
 
@@ -114,6 +122,7 @@ void CSharpParser::walkTokens() {
             break;
 
         case TokenType::IDENTIFIER:
+            collectTypeReference(i);
             if (i + 1 < n && m_tokens[i + 1].type == TokenType::OPEN_PAREN) {
                 tryBeginFunction(i, i + 1);
             } else if (i + 1 < n && m_tokens[i + 1].type == TokenType::OPERATOR &&
@@ -347,6 +356,23 @@ void CSharpParser::tryRecordClass(std::size_t kwIdx, const std::string& kwValue)
         ++nameIdx;
     }
 
+    if (kwValue == "namespace" && nameIdx < m_tokens.size() &&
+        m_tokens[nameIdx].type == TokenType::IDENTIFIER) {
+        // `namespace Acme.Models.Core` -> "Acme.Models.Core" (ClassInfo::name below keeps only the first segment).
+        std::string full;
+        for (std::size_t k = nameIdx; k < m_tokens.size(); ++k) {
+            const Token& t = m_tokens[k];
+            if (t.type == TokenType::IDENTIFIER) {
+                full += t.value;
+            } else if (t.type == TokenType::OPERATOR && t.value == ".") {
+                full += t.value;
+            } else {
+                break;
+            }
+        }
+        if (!full.empty() && full.back() != '.') m_result.namespaces.push_back(std::move(full));
+    }
+
     if (nameIdx < m_tokens.size() && m_tokens[nameIdx].type == TokenType::IDENTIFIER) {
         ClassInfo ci;
         ci.name = m_tokens[nameIdx].value;
@@ -360,6 +386,27 @@ void CSharpParser::tryRecordClass(std::size_t kwIdx, const std::string& kwValue)
     }
     // File-scoped `namespace Foo;` (no braces at all) still records
     // fine -- this function never required a following brace either way.
+}
+
+void CSharpParser::collectTypeReference(std::size_t idx) {
+    const Token& tok = m_tokens[idx];
+    const std::string& name = tok.value;
+    if (name.empty() || name[0] < 'A' || name[0] > 'Z') return;
+
+    const Token* prev = idx > 0 ? &m_tokens[idx - 1] : nullptr;
+    if (prev) {
+        // Member access (`x.Name`): a property or method, not a type. Qualified type names
+        // (`Acme.Models.Customer`) are therefore not read; the `using` form is the usual one.
+        if (prev->type == TokenType::OPERATOR && prev->value == ".") return;
+        // The namespace name in `using Acme;` / `namespace Acme`.
+        if (prev->type == TokenType::KEYWORD && (prev->value == "using" || prev->value == "namespace")) return;
+    }
+    // `Foo(...)` is a call or a method name, but `new Foo(...)` mentions the type Foo.
+    if (idx + 1 < m_tokens.size() && m_tokens[idx + 1].type == TokenType::OPEN_PAREN) {
+        const bool isNew = prev && prev->type == TokenType::KEYWORD && prev->value == "new";
+        if (!isNew) return;
+    }
+    m_result.typeRefHashes.push_back(hashName(name));
 }
 
 // Returns the dotted target of a `using X;` / `using static X;` /
