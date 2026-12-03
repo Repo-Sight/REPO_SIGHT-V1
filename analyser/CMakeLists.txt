@@ -48,6 +48,7 @@ target_link_libraries(cma_parser PUBLIC cma_lexer)
 
 add_library(cma_metrics STATIC
     src/metrics/MetricsEngine.cpp
+    src/metrics/ImportResolver.cpp
 )
 target_include_directories(cma_metrics PUBLIC ${INCLUDE_DIR})
 target_link_libraries(cma_metrics PUBLIC cma_parser cma_vcs)
