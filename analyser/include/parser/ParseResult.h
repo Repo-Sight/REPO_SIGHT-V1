@@ -1,6 +1,7 @@
 
 #pragma once
- 
+
+#include <cstdint>
 #include <string>
 #include <vector>
  
@@ -42,6 +43,14 @@ struct FileMetrics {
     // One entry per include/import directive, parallel to includeCount
     // (invariant: includeTargets.size() == includeCount always holds).
     std::vector<std::string> includeTargets;
+
+    // C# only, used to resolve `using` directives to files (MetricsEngine::buildDependencyGraph).
+    // Parser-internal: not part of the JSON schema. Empty for every other language.
+    //   namespaces      full dotted name of each namespace declared in the file ("Acme.Models")
+    //   typeRefHashes   sorted, unique hashName() of the PascalCase identifiers the file mentions
+    //                   as types (not after '.', not followed by '(' unless `new X(`)
+    std::vector<std::string>   namespaces;
+    std::vector<std::uint64_t> typeRefHashes;
     int variableCount = 0;
  
     int loopCount            = 0;
