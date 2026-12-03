@@ -8,6 +8,7 @@
 //   preset: ai-agent           optional; its values are defaults, anything you write wins
 //   fail_under: 70             fail when the score is below this (0 to 100)
 //   no_new_critical: true      fail on a NEW critical finding at or above min_confidence
+//   no_new_cycles: true        fail when this change adds a dependency cycle or makes one bigger
 //   min_confidence: high       high (default), medium or low: how sure a finding must be to block
 //   max_function_lines: 80     fail when a function this change adds or edits is longer than this,
 //                              unless it was already that long and did not grow
@@ -27,7 +28,7 @@ export class ConfigError extends Error {}
 export const CONFIG_FILE = "repo-sight.yml";
 export const MAX_CONFIG_BYTES = 64 * 1024;
 
-const KEYS = ["version", "preset", "fail_under", "no_new_critical", "min_confidence", "max_function_lines", "ignore", "rules"];
+const KEYS = ["version", "preset", "fail_under", "no_new_critical", "no_new_cycles", "min_confidence", "max_function_lines", "ignore", "rules"];
 const MODES = ["skip", "warn", "block"];
 const CONFIDENCES = ["high", "medium", "low"];
 
@@ -82,6 +83,9 @@ export function parseConfig(text) {
   const noNewCritical = pick("no_new_critical", false);
   if (typeof noNewCritical !== "boolean") fail("\"no_new_critical\" must be true or false.");
 
+  const noNewCycles = pick("no_new_cycles", false);
+  if (typeof noNewCycles !== "boolean") fail("\"no_new_cycles\" must be true or false.");
+
   const minConfidence = pick("min_confidence", "high");
   if (!CONFIDENCES.includes(minConfidence)) fail(`"min_confidence" must be one of: ${CONFIDENCES.join(", ")}.`);
 
@@ -122,5 +126,5 @@ export function parseConfig(text) {
   // Your own rules come first, so they win over the preset's when both match.
   for (const [pattern, mode] of base.rules ?? []) if (!rules.some((r) => r.pattern === pattern)) rules.push({ pattern, mode });
 
-  return { version: 1, preset, failUnder, noNewCritical, minConfidence, maxFunctionLines, ignore, rules };
+  return { version: 1, preset, failUnder, noNewCritical, noNewCycles, minConfidence, maxFunctionLines, ignore, rules };
 }
