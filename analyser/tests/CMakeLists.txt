@@ -20,6 +20,7 @@ add_executable(cma_tests
     unit/test_csharp_parser.cpp
     unit/test_report_generator.cpp
     unit/test_dependency_graph.cpp
+    unit/test_import_resolution.cpp
     unit/test_hotspot_and_health_score.cpp
     unit/test_rule_violations.cpp
     unit/test_security_rules.cpp
