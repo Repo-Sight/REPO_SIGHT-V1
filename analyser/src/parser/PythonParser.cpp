@@ -78,6 +78,8 @@ void PythonParser::walkTokens() {
         if (onCodeLine && tok.line != m_lastIndentLine) {
             processIndentForLine(tok.col);
             m_lastIndentLine = tok.line;
+            if (m_typeCheckingColumn >= 0 && m_bracketDepth == 0 && tok.col <= m_typeCheckingColumn)
+                m_typeCheckingColumn = -1;
         }
         if (onCodeLine) {
             m_lastCodeLine = tok.line;
@@ -135,6 +137,7 @@ void PythonParser::handleKeyword(std::size_t idx) {
     if (v == "if" || v == "elif") {
         ++m_result.conditionCount;
         ++m_result.cyclomaticComplexity;
+        if (v == "if" && m_atStatementStart && isTypeCheckingCondition(idx)) m_typeCheckingColumn = tok.col;
  
     } else if (v == "for" || v == "while") {
         ++m_result.loopCount;
@@ -166,8 +169,29 @@ void PythonParser::handleKeyword(std::size_t idx) {
         if (m_atStatementStart) {
             ++m_result.includeCount;
             m_result.includeTargets.push_back(extractImportTarget(idx));
+            m_result.includeTypeOnly.push_back(m_typeCheckingColumn >= 0);
         }
     }
+}
+
+bool PythonParser::isTypeCheckingCondition(std::size_t ifIdx) const {
+    std::size_t i = ifIdx + 1;
+    bool lastWasName = false;
+    bool sawTypeChecking = false;
+    for (; i < m_tokens.size(); ++i) {
+        const Token& t = m_tokens[i];
+        if (t.type == TokenType::NEWLINE || t.type == TokenType::END_OF_FILE) return false;
+        if (t.value == ":") return sawTypeChecking && lastWasName;
+        if (t.type == TokenType::IDENTIFIER) {
+            sawTypeChecking = (t.value == "TYPE_CHECKING");
+            lastWasName = true;
+        } else if (t.value == "." && lastWasName) {
+            lastWasName = false;
+        } else {
+            return false; // `not TYPE_CHECKING`, `TYPE_CHECKING and x`, a call...
+        }
+    }
+    return false;
 }
  
 void PythonParser::tryBeginFunction(std::size_t defIdx) {
@@ -278,4 +302,3 @@ int PythonParser::countTodos(const std::string& text) const {
 }
  
 } // namespace cma
- 
