@@ -12,8 +12,8 @@ no_new_cycles: true     # fail when this change adds a dependency cycle or makes
 min_confidence: high    # high (default), medium or low
 max_function_lines: 80  # fail when a function this change adds or edits is longer than this
 ignore:                 # paths left out of the scan, the score included
-  - "vendor/**"
-  - "**/generated/**"
+- "vendor/**"
+- "**/generated/**"
 rules:                  # per rule id or pattern: skip | warn | block
   "*-complex-function": block        # any NEW finding of this rule fails, whatever its confidence
   js-empty-catch-block: skip         # dropped from the report
