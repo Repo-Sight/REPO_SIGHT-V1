@@ -90,35 +90,6 @@ bool pathEndsWithComponent(const std::string& path, const std::string& candidate
     return before == '/' || before == '\\';
 }
 
-// Last path component, splitting on both separators exactly like pathEndsWithComponent() does.
-std::string lastComponent(const std::string& s) {
-    const auto pos = s.find_last_of("/\\");
-    return pos == std::string::npos ? s : s.substr(pos + 1);
-}
-
-std::vector<std::string> candidateSuffixes(const std::string& target) {
-    std::vector<std::string> candidates;
-    if (target.empty() || target.back() == '*') return candidates;
- 
-    candidates.push_back(target);
- 
-    const auto dotPos = target.find('.');
-    if (dotPos != std::string::npos) {
-        std::string asPath = target;
-        for (auto& c : asPath) if (c == '.') c = '/';
-        candidates.push_back(asPath + ".py");
-        candidates.push_back(asPath + ".java");
- 
-        const auto lastDot = target.find_last_of('.');
-        const std::string basename = target.substr(lastDot + 1);
-        if (!basename.empty()) {
-            candidates.push_back(basename + ".py");
-            candidates.push_back(basename + ".java");
-        }
-    }
-    return candidates;
-}
-
 // ------------------------------------------------------------
 // Duplication detection (Phase 6a)
 //
@@ -489,16 +460,6 @@ DependencyGraph MetricsEngine::buildDependencyGraph() const {
     indexByPath.reserve(graph.files.size());
     for (std::size_t i = 0; i < graph.files.size(); ++i) indexByPath[graph.files[i].path] = i;
  
-    // A candidate can only match a file whose last path component equals the candidate's last
-    // component (pathEndsWithComponent() requires the tail to line up on a separator), so look up
-    // just those files instead of scanning every file for every include. Index lists are in
-    // ascending (sorted-path) order, so "first match" resolves to the same file as the full scan
-    // did. This was O(includes x files): 13s of a 21s scan on a 27k-file repo.
-    std::unordered_map<std::string, std::vector<std::size_t>> indicesByBasename;
-    indicesByBasename.reserve(graph.files.size());
-    for (std::size_t i = 0; i < graph.files.size(); ++i)
-        indicesByBasename[lastComponent(graph.files[i].path)].push_back(i);
- 
     std::vector<std::set<std::string>> dependsOnSets(graph.files.size());
     std::vector<std::set<std::string>> dependedOnBySets(graph.files.size());
 
@@ -508,8 +469,8 @@ DependencyGraph MetricsEngine::buildDependencyGraph() const {
         dependedOnBySets[to].insert(graph.files[from].path);
     };
 
-    // JavaScript, TypeScript, Python and C# name files in their own ways (relative paths, dotted modules,
-    // namespaces); ImportResolver.h has the rules. C, C++ and Java stay on the suffix matching below.
+    // Every language names files in its own way (quoted paths, dotted classes, relative paths, dotted
+    // modules, namespaces); ImportResolver.h has the rules for each.
     std::vector<std::string> graphPaths;
     graphPaths.reserve(graph.files.size());
     for (const auto& f : graph.files) graphPaths.push_back(f.path);
@@ -539,24 +500,21 @@ DependencyGraph MetricsEngine::buildDependencyGraph() const {
             csharpFiles.push_back(CSharpFile{srcIdx, &fm});
             continue;
         }
- 
-        for (const auto& target : fm.includeTargets) {
-            bool resolved = false;
-            for (const auto& candidate : candidateSuffixes(target)) {
-                const auto sameName = indicesByBasename.find(lastComponent(candidate));
-                if (sameName == indicesByBasename.end()) continue;
-                for (const std::size_t j : sameName->second) {
-                    if (j == srcIdx) continue;
-                    if (pathEndsWithComponent(graph.files[j].path, candidate)) {
-                        dependsOnSets[srcIdx].insert(graph.files[j].path);
-                        dependedOnBySets[j].insert(srcPath);
-                        resolved = true;
-                        break;
-                    }
-                }
-                if (resolved) break;
+        if (fm.language == "c" || fm.language == "cpp") {
+            for (const auto& target : fm.includeTargets) {
+                const std::size_t j = resolveCInclude(pathIndex, srcPath, target);
+                if (j != PathIndex::npos) addEdge(srcIdx, j);
             }
+            continue;
         }
+        if (fm.language == "java") {
+            for (const auto& target : fm.includeTargets) {
+                const std::size_t j = resolveJavaImport(pathIndex, srcPath, target);
+                if (j != PathIndex::npos) addEdge(srcIdx, j);
+            }
+            continue;
+        }
+        // Any other language (or none set) has no import rules, so it draws no edges.
     }
 
     for (const auto& [from, to] : resolveCSharpEdges(csharpFiles)) addEdge(from, to);
