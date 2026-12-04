@@ -142,7 +142,7 @@ export function createTools({ root, bin, deps = {} }) {
           total: cyc.total,
           graphEdges: cyc.edges,
           top: cyc.cycles.slice(0, 3).map((c) => ({ size: c.size, loop: c.loop.slice(0, 12) })),
-           note: CYCLE_COVERAGE_NOTE,
+          note: CYCLE_COVERAGE_NOTE,
         },
       };
     });
