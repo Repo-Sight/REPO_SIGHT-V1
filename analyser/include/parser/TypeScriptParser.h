@@ -64,6 +64,10 @@ private:
 
     [[nodiscard]] std::string extractImportTarget(std::size_t kwIdx) const;
 
+    // `import type ...`, or `import { type A, type B } ...` with every specifier marked: erased by the
+    // compiler, so nothing runs it.
+    [[nodiscard]] bool isTypeOnlyImport(std::size_t kwIdx) const;
+
     [[nodiscard]] std::size_t findMatchingParen(std::size_t openIdx) const;
     [[nodiscard]] std::size_t skipTrailingSpecifiers(std::size_t afterCloseParen) const;
 
