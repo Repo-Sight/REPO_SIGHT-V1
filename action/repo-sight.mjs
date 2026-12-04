@@ -16,6 +16,7 @@
 import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { cycleChanges } from "../api/_lib/cycles.js";
 import { parseUnifiedDiff } from "../api/_lib/diff.js";
 import { enrichReport } from "../api/_lib/enrich.js";
 import { ENGINE_VERSION } from "../api/_lib/engineVersion.js";
@@ -239,14 +240,17 @@ export async function run({ env = process.env, argv = [], fetchImpl = globalThis
         if (diffText !== null) added = parseUnifiedDiff(diffText).files;
       }
 
+      // Dependency cycles this change introduced (or grew). Needs a base to compare with.
+      const cycles = cmp.comparable ? cycleChanges(base?.files, head.files) : null;
+
       // The gate.
-      const gate = config ? evaluateGate({ config, cmp, head, base, added, hidden: headScan.hidden }) : NO_GATE;
+      const gate = config ? evaluateGate({ config, cmp, head, base, added, hidden: headScan.hidden, cycles }) : NO_GATE;
 
       // Debt interest: the top hotspots (complexity x churn) this change touches. A shallow checkout has no
       // real history, so churn would be meaningless there: say how to fix it instead.
       const hotspots = hotspotsTouched({ head, base, changed: added ? new Set(added.keys()) : null, shallow: head.hotspots?.mode === "git" && (await isShallowRepo(top)) });
       const gateFailed = gate.enabled && !gate.passed;
-      const common = { baseLabel, maxFindings: opts.maxFindings, gate, hotspots };
+      const common = { baseLabel, maxFindings: opts.maxFindings, gate, hotspots, cycles };
 
       // Files: the full head report and SARIF (for code scanning or a coding agent).
       const jsonPath = resolve(cwd, opts.json || join(out, "repo-sight-report.json"));
@@ -294,6 +298,7 @@ export async function run({ env = process.env, argv = [], fetchImpl = globalThis
         "fixed-findings": cmp.comparable ? cmp.fixed : 0,
         gate: gate.enabled ? (gate.passed ? "pass" : "fail") : "none",
         "hotspots-touched": hotspots.status === "ok" ? hotspots.touched : "",
+        "new-cycles": cycles ? cycles.introducedTotal : "",
         "report-path": jsonPath,
         "sarif-path": sarifPath,
         "engine-version": ENGINE_VERSION,
