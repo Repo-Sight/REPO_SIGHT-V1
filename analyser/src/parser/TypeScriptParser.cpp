@@ -199,6 +199,7 @@ void TypeScriptParser::handleKeyword(std::size_t idx) {
     } else if (v == "import") {
         ++m_result.includeCount;
         m_result.includeTargets.push_back(extractImportTarget(idx));
+        m_result.includeTypeOnly.push_back(isTypeOnlyImport(idx));
 
     } else if (v == "function") {
         // Named `function foo(...)` is picked up generically when the
@@ -352,6 +353,35 @@ void TypeScriptParser::countParameters(std::size_t openParenIdx, std::size_t clo
         }
         atParamStart = false;
     }
+}
+
+bool TypeScriptParser::isTypeOnlyImport(std::size_t kwIdx) const {
+    const std::size_t n = m_tokens.size();
+    std::size_t i = kwIdx + 1;
+    if (i >= n) return false;
+    const Token& first = m_tokens[i];
+
+    if (first.type == TokenType::KEYWORD && first.value == "type") {
+        if (i + 1 >= n) return false;
+        const Token& next = m_tokens[i + 1];
+        if (next.type == TokenType::OPEN_BRACE || (next.type == TokenType::OPERATOR && next.value == "*")) return true;
+        return next.type == TokenType::IDENTIFIER && next.value != "from"; // `import type from "x"` imports a value named type
+    }
+
+    if (first.type != TokenType::OPEN_BRACE) return false;
+    bool any = false;
+    std::size_t j = i + 1;
+    while (j < n && m_tokens[j].type != TokenType::CLOSE_BRACE) {
+        const Token& spec = m_tokens[j];
+        if (!(spec.type == TokenType::KEYWORD && spec.value == "type")) return false;
+        if (j + 1 >= n) return false;
+        const Token& after = m_tokens[j + 1];
+        if (after.type == TokenType::CLOSE_BRACE || after.value == "," || after.value == "as") return false; // a value named type
+        any = true;
+        while (j < n && m_tokens[j].type != TokenType::CLOSE_BRACE && m_tokens[j].value != ",") ++j;
+        if (j < n && m_tokens[j].value == ",") ++j;
+    }
+    return any;
 }
 
 // Returns the module specifier string of an `import ... from "x"` (or
