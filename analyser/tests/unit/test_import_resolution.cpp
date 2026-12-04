@@ -3,12 +3,16 @@
 // run real source through the real lexers and parsers, so a parser change that breaks an edge shows up.
 
 #include "lexer/CSharpLexer.h"
+#include "lexer/CppLexer.h"
+#include "lexer/JavaLexer.h"
 #include "lexer/JavaScriptLexer.h"
 #include "lexer/PythonLexer.h"
 #include "lexer/TypeScriptLexer.h"
 #include "metrics/DependencyGraph.h"
 #include "metrics/MetricsEngine.h"
 #include "parser/CSharpParser.h"
+#include "parser/CppParser.h"
+#include "parser/JavaParser.h"
 #include "parser/JavaScriptParser.h"
 #include "parser/PythonParser.h"
 #include "parser/TypeScriptParser.h"
@@ -52,6 +56,22 @@ FileMetrics py(const std::string& src) {
     PythonParser p(t, lines(src));
     FileMetrics fm = p.analyze();
     fm.language = "python";
+    return fm;
+}
+FileMetrics cpp(const std::string& src, const char* language = "cpp") {
+    CppLexer lx(src);
+    auto t = lx.tokenize();
+    CppParser p(t, lines(src));
+    FileMetrics fm = p.analyze();
+    fm.language = language;
+    return fm;
+}
+FileMetrics java(const std::string& src) {
+    JavaLexer lx(src);
+    auto t = lx.tokenize();
+    JavaParser p(t, lines(src));
+    FileMetrics fm = p.analyze();
+    fm.language = "java";
     return fm;
 }
 FileMetrics cs(const std::string& src) {
@@ -250,6 +270,105 @@ TEST(CsImportEdges, NamespacesThatUseEachOtherDoNotMakeAFileCycle) {
 TEST(CsImportEdges, GlobalNamespaceTypeIsVisibleEverywhere) {
     const auto g = graphOf({{"A.cs", cs("namespace Acme { class A { Util u; } }\n")}, {"Util.cs", cs("class Util { }\n")}});
     EXPECT_EQ(deps(g, "A.cs"), V{"Util.cs"});
+}
+
+// ---- C and C++ -------------------------------------------------------------------------------------------
+
+TEST(CIncludeEdges, SiblingAndRelativePathsResolveFirst) {
+    const auto g = graphOf({{"src/a/main.cpp", cpp("#include \"util.h\"\n#include \"../shared/log.h\"\n")},
+                            {"src/a/util.h", cpp("")},
+                            {"src/shared/log.h", cpp("")},
+                            {"src/b/util.h", cpp("")}});
+    // util.h exists beside main.cpp and in b/: the one beside the includer is the one the compiler takes.
+    EXPECT_EQ(deps(g, "src/a/main.cpp"), (V{"src/a/util.h", "src/shared/log.h"}));
+}
+
+TEST(CIncludeEdges, IncludeFolderStyleMatchesTheTailOfAPath) {
+    const auto g = graphOf({{"src/net/server.cpp", cpp("#include \"mylib/http.h\"\n")}, {"include/mylib/http.h", cpp("")}});
+    EXPECT_EQ(deps(g, "src/net/server.cpp"), V{"include/mylib/http.h"});
+}
+
+TEST(CIncludeEdges, TheNearestOfSeveralMatchesWins) {
+    const auto g = graphOf({{"modA/src/x.cpp", cpp("#include \"config.h\"\n")},
+                            {"modA/include/config.h", cpp("")},
+                            {"modB/include/config.h", cpp("")}});
+    EXPECT_EQ(deps(g, "modA/src/x.cpp"), V{"modA/include/config.h"});
+}
+
+TEST(CIncludeEdges, ATieBetweenMatchesStaysUnresolved) {
+    const auto g = graphOf({{"tools/x.cpp", cpp("#include \"config.h\"\n")},
+                            {"modA/include/config.h", cpp("")},
+                            {"modB/include/config.h", cpp("")}});
+    EXPECT_TRUE(deps(g, "tools/x.cpp").empty());
+}
+
+TEST(CIncludeEdges, AHeaderIsNeverMatchedByAFileOfAnotherLanguageOrAPartialName) {
+    const auto g = graphOf({{"src/main.cpp", cpp("#include \"foo.h\"\n")},
+                            {"src/foo.java", java("class Foo {}\n")},
+                            {"src/foo.py", py("")},
+                            {"src/myfoo.h", cpp("")},
+                            {"other/h.java", java("class H {}\n")}});
+    EXPECT_TRUE(deps(g, "src/main.cpp").empty());
+}
+
+TEST(CIncludeEdges, ACFileIncludesAHeaderTheSameWay) {
+    const auto g = graphOf({{"src/main.c", cpp("#include \"util.h\"\n", "c")}, {"src/util.h", cpp("", "c")}});
+    EXPECT_EQ(deps(g, "src/main.c"), V{"src/util.h"});
+}
+
+TEST(CIncludeEdges, SystemHeadersAndAClimbingTailStayUnresolved) {
+    const auto g = graphOf({{"a/main.cpp", cpp("#include <vector>\n#include \"../../x.h\"\n")}, {"x.h", cpp("")}, {"vector", cpp("")}});
+    EXPECT_TRUE(deps(g, "a/main.cpp").empty());
+}
+
+// ---- Java ------------------------------------------------------------------------------------------------
+
+TEST(JavaImportEdges, FullPackagePathResolvesUnderAnySourceRoot) {
+    const auto g = graphOf({{"src/main/java/com/acme/app/Main.java", java("import com.acme.util.Strings;\nclass Main {}\n")},
+                            {"src/main/java/com/acme/util/Strings.java", java("class Strings {}\n")}});
+    EXPECT_EQ(deps(g, "src/main/java/com/acme/app/Main.java"), V{"src/main/java/com/acme/util/Strings.java"});
+}
+
+TEST(JavaImportEdges, AClassNameAloneIsNotEnough) {
+    // `java.util.List` must not land on this project's own List.java.
+    const auto g = graphOf({{"src/Main.java", java("import java.util.List;\nimport org.apache.Foo;\nclass Main {}\n")},
+                            {"src/model/List.java", java("class List {}\n")},
+                            {"src/other/Foo.java", java("class Foo {}\n")}});
+    EXPECT_TRUE(deps(g, "src/Main.java").empty());
+}
+
+TEST(JavaImportEdges, StaticMembersAndNestedClassesResolveToTheOuterClass) {
+    const auto g = graphOf({{"Main.java", java("import static com.acme.Util.helper;\nimport com.acme.Outer.Inner;\nclass Main {}\n")},
+                            {"com/acme/Util.java", java("class Util {}\n")},
+                            {"com/acme/Outer.java", java("class Outer {}\n")}});
+    EXPECT_EQ(deps(g, "Main.java"), (V{"com/acme/Outer.java", "com/acme/Util.java"}));
+}
+
+TEST(JavaImportEdges, ALowerCaseSegmentIsNotStrippedAsAMember) {
+    // `com.acme.util.Strings` with no such class must not fall back to a file named util.java.
+    const auto g = graphOf({{"Main.java", java("import com.acme.util.Strings;\nclass Main {}\n")}, {"com/acme/util.java", java("class util {}\n")}});
+    EXPECT_TRUE(deps(g, "Main.java").empty());
+}
+
+TEST(JavaImportEdges, WildcardsNameNoFile) {
+    const auto g = graphOf({{"Main.java", java("import com.acme.util.*;\nimport static com.acme.Util.*;\nclass Main {}\n")}, {"com/acme/util/Strings.java", java("class Strings {}\n")}, {"com/acme/Util.java", java("class Util {}\n")}});
+    EXPECT_TRUE(deps(g, "Main.java").empty());
+}
+
+TEST(JavaImportEdges, TheNearestOfTwoTreesWinsAndATieStaysUnresolved) {
+    const auto near = graphOf({{"app/src/test/java/p/T.java", java("import p.Util;\nclass T {}\n")},
+                               {"app/src/main/java/p/Util.java", java("class Util {}\n")},
+                               {"lib/src/main/java/p/Util.java", java("class Util {}\n")}});
+    EXPECT_EQ(deps(near, "app/src/test/java/p/T.java"), V{"app/src/main/java/p/Util.java"});
+    const auto tie = graphOf({{"tools/T.java", java("import p.Util;\nclass T {}\n")},
+                              {"a/p/Util.java", java("class Util {}\n")},
+                              {"b/p/Util.java", java("class Util {}\n")}});
+    EXPECT_TRUE(deps(tie, "tools/T.java").empty());
+}
+
+TEST(JavaImportEdges, AFileDoesNotDependOnItself) {
+    const auto g = graphOf({{"p/Main.java", java("import p.Main;\nclass Main {}\n")}});
+    EXPECT_TRUE(deps(g, "p/Main.java").empty());
 }
 
 // ---- unchanged languages --------------------------------------------------------------------------------
