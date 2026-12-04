@@ -11,9 +11,9 @@
 namespace cma {
 
 // Turns an import written in source into the file it names, for the dependency graph
-// (MetricsEngine::buildDependencyGraph). C, C++ and Java keep the suffix matching in
-// MetricsEngine.cpp; JavaScript, TypeScript, Python and C# have their own rules here, because
-// an import there is a relative path, a dotted module or a namespace, not a file name.
+// (MetricsEngine::buildDependencyGraph). Each language has its own rules here, because an import
+// is a quoted path (C, C++), a dotted class name (Java), a relative path (JavaScript, TypeScript),
+// a dotted module (Python) or a namespace (C#), and never simply a file name.
 //
 // Every resolver answers with an index into the list the PathIndex was built from, or
 // PathIndex::npos: unresolved, external (a package, the standard library) or the file itself.
@@ -30,11 +30,38 @@ public:
     // Index of the file at exactly this path (already with '/' separators), or npos.
     [[nodiscard]] std::size_t find(const std::string& slashPath) const;
 
+    // Files whose path ends with `slashSuffix` on a folder boundary: "a/b.h" is the tail of "x/a/b.h",
+    // not of "x/ya/b.h". Ascending index order.
+    [[nodiscard]] std::vector<std::size_t> findBySuffix(const std::string& slashSuffix) const;
+
+    // The file's path with '/' separators.
+    [[nodiscard]] const std::string& pathAt(std::size_t i) const { return m_paths[i]; }
+
 private:
+    std::vector<std::string> m_paths;
     std::unordered_map<std::string, std::size_t> m_byPath;
+    std::unordered_map<std::string, std::vector<std::size_t>> m_byBasename;
 };
 
 [[nodiscard]] std::string toSlashes(std::string path);
+
+// C and C++. `target` is what sits between the quotes of `#include "..."`; <angle> includes are system
+// headers and are not recorded. Resolved the way a compiler looks: the path against the including
+// file's folder first; then as the tail of a path in the scan (the project's include folders are not
+// known). When several files fit, the one sharing the most folders with the including file wins; if
+// that is a tie the include stays unresolved, since guessing (`config.h` in two modules) would draw
+// edges that are not there.
+[[nodiscard]] std::size_t resolveCInclude(const PathIndex& index, const std::string& fromPath,
+                                          const std::string& target);
+
+// Java. `target` is "a.b.C", or "a.b.C.member" for a static import. The class is looked up as the tail
+// `a/b/C.java` of a path in the scan, so the package folders must match; a class name alone is never
+// enough (`import java.util.List` does not land on a `List.java` of your own). A trailing member or
+// nested class is dropped only after an upper-case class name. Wildcards (`a.b.*`) name no file. Files
+// of the same package need no import and are not seen. With several fits (main and test trees, two
+// modules) the nearest to the importing file wins, and a tie stays unresolved.
+[[nodiscard]] std::size_t resolveJavaImport(const PathIndex& index, const std::string& fromPath,
+                                            const std::string& target);
 
 // JavaScript / TypeScript. Only relative specifiers ("./x", "../x/y", ".") are resolved, against the
 // importing file's folder, the way Node and TypeScript do: the path as written, `.js` written for a
