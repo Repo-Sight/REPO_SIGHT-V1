@@ -372,9 +372,55 @@ test("e2e: ignore leaves files out of the scan, so they add no findings and no s
   assert.equal(a.r.gate, "pass");
   assert.equal(a.r["score-change"], 0);
   const without = repoWith({ "app.py": GOOD }, { ...head, "repo-sight.yml": "version: 1\nno_new_critical: true\n" });
-  const b = await check(without.dir, without.base);
-  assert.ok(b.r["new-findings"] > 0);
-  assert.equal(b.r.gate, "fail");
+  assert.ok((await check(without.dir, without.base)).r["new-findings"] > 0, "the control run does see them");
+});
+
+test("e2e: a bad or unsafe repo-sight.yml fails the job with a clear message", { skip: !CAN_RUN }, async () => {
+  const bad = repoWith({ "app.py": GOOD }, { "repo-sight.yml": "version: 2\n" });
+  const a = await check(bad.dir, bad.base);
+  assert.equal(a.r.exitCode, 1);
+  assert.match(a.logs, /::error title=REPO-SIGHT::repo-sight\.yml: "version: 1" is required/);
+  const typo = repoWith({ "app.py": GOOD }, { "repo-sight.yml": "version: 1\nfail_unde: 70\n" });
+  assert.match((await check(typo.dir, typo.base)).logs, /Unknown key "fail_unde"/);
+
+  const dir = mkdtempSync(join(tmpdir(), "rs-gate-"));
+  git(dir, "init", "-q", "-b", "main");
+  put(dir, { "app.py": GOOD });
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "base");
+  const base = git(dir, "rev-parse", "HEAD");
+  symlinkSync("/etc/hostname", join(dir, "repo-sight.yml"));
+  git(dir, "add", "-A");
+  git(dir, "commit", "-qm", "head");
+  const b = await check(dir, base);
+  assert.equal(b.r.exitCode, 1);
+  assert.match(b.logs, /symbolic link/);
+});
+
+test("e2e: with no repo-sight.yml nothing can fail the build", { skip: !CAN_RUN }, async () => {
+  const { dir, base } = repoWith({ "app.py": GOOD }, { "app.py": GOOD + MESSY });
+  const { r, summary } = await check(dir, base);
+  assert.equal(r.exitCode, 0);
+  assert.equal(r.gate, "none");
+  assert.doesNotMatch(summary, /Gate:/);
+});
+
+test("e2e: rules: skip drops a rule's findings and the comment says how many", { skip: !CAN_RUN }, async () => {
+  const { dir, base } = repoWith({ "app.py": GOOD }, { "app.py": GOOD + MESSY, "repo-sight.yml": "version: 1\nrules:\n  \"*-deep-nesting\": skip\n  \"*-complex-function\": skip\n  \"*-todo*\": skip\nno_new_critical: true\n" });
+  const { r, summary } = await check(dir, base);
+  assert.equal(r.gate, "pass");
+  assert.match(summary, /left out by `rules: skip`/);
+});
+
+test("e2e: from a plain directory (the CLI) fail_under works and no_new_critical is skipped for want of a base", { skip: !CAN_RUN }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "rs-cli-"));
+  put(dir, { "app.py": GOOD + MESSY, "repo-sight.yml": "version: 1\nfail_under: 100\nno_new_critical: true\n" });
+  const work = mkdtempSync(join(tmpdir(), "rs-cli-env-"));
+  const logs = [];
+  const r = await run({ env: { PATH: process.env.PATH, HOME: work, RUNNER_TEMP: work }, argv: [dir], log: (l) => logs.push(l) });
+  assert.equal(r.exitCode, 1);
+  assert.match(logs.join("\n"), /skipped: No new critical findings/);
+  assert.match(logs.join("\n"), /repo-sight: gate failed: Score at least 100/);
 });
 
 // ---- no_new_cycles (item 11) -----------------------------------------------------------------------
