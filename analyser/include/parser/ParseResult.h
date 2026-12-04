@@ -43,6 +43,10 @@ struct FileMetrics {
     // One entry per include/import directive, parallel to includeCount
     // (invariant: includeTargets.size() == includeCount always holds).
     std::vector<std::string> includeTargets;
+    // Python and TypeScript only: parallel to includeTargets, true for an import that exists only for the
+    // type checker (`if TYPE_CHECKING:` in Python, `import type` in TypeScript). Nothing runs it, so the
+    // dependency graph draws no edge for it. Empty for the other languages (no import is type-only).
+    std::vector<bool> includeTypeOnly;
 
     // C# only, used to resolve `using` directives to files (MetricsEngine::buildDependencyGraph).
     // Parser-internal: not part of the JSON schema. Empty for every other language.
