@@ -119,6 +119,7 @@ TEST(DependencyGraphResolution, EveryAnalyzedFileAppearsEvenWithZeroEdges) {
 TEST(DependencyGraphResolution, CppQuotedIncludeResolvesToAnalyzedFile) {
     MetricsEngine engine;
     FileMetrics main;
+    main.language = "cpp";
     main.includeTargets = {"foo.h"};
     engine.addFile("src/main.cpp", main);
     engine.addFile("src/foo.h", FileMetrics{});
@@ -138,6 +139,7 @@ TEST(DependencyGraphResolution, CppQuotedIncludeResolvesToAnalyzedFile) {
 TEST(DependencyGraphResolution, EmptyTargetNeverResolvesToAnything) {
     MetricsEngine engine;
     FileMetrics main;
+    main.language = "cpp";
     main.includeTargets = {""};
     engine.addFile("main.cpp", main);
     engine.addFile("other.cpp", FileMetrics{});
@@ -151,6 +153,7 @@ TEST(DependencyGraphResolution, EmptyTargetNeverResolvesToAnything) {
 TEST(DependencyGraphResolution, PythonDottedImportResolvesViaPathConversion) {
     MetricsEngine engine;
     FileMetrics app;
+    app.language = "python";
     app.includeTargets = {"pkg.util"};
     engine.addFile("app.py", app);
     engine.addFile("pkg/util.py", FileMetrics{});
@@ -165,6 +168,7 @@ TEST(DependencyGraphResolution, PythonDottedImportResolvesViaPathConversion) {
 TEST(DependencyGraphResolution, PythonBarePackageTargetDoesNotResolve) {
     MetricsEngine engine;
     FileMetrics app;
+    app.language = "python";
     app.includeTargets = {"pkg"};
     engine.addFile("app.py", app);
     engine.addFile("pkg/util.py", FileMetrics{});
@@ -178,6 +182,7 @@ TEST(DependencyGraphResolution, PythonBarePackageTargetDoesNotResolve) {
 TEST(DependencyGraphResolution, JavaDottedImportResolvesViaPathConversion) {
     MetricsEngine engine;
     FileMetrics mainJ;
+    mainJ.language = "java";
     mainJ.includeTargets = {"com.example.Util"};
     engine.addFile("com/example/Main.java", mainJ);
     engine.addFile("com/example/Util.java", FileMetrics{});
@@ -192,6 +197,7 @@ TEST(DependencyGraphResolution, JavaDottedImportResolvesViaPathConversion) {
 TEST(DependencyGraphResolution, JavaWildcardImportNeverResolves) {
     MetricsEngine engine;
     FileMetrics mainJ;
+    mainJ.language = "java";
     mainJ.includeTargets = {"java.util.*"};
     engine.addFile("Main.java", mainJ);
     engine.addFile("java/util/List.java", FileMetrics{});
@@ -205,6 +211,7 @@ TEST(DependencyGraphResolution, JavaWildcardImportNeverResolves) {
 TEST(DependencyGraphResolution, PathComponentBoundaryPreventsPartialBasenameMatch) {
     MetricsEngine engine;
     FileMetrics main;
+    main.language = "cpp";
     main.includeTargets = {"foo.h"};
     engine.addFile("src/main.cpp", main);
     engine.addFile("src/myfoo.h", FileMetrics{});
@@ -218,6 +225,7 @@ TEST(DependencyGraphResolution, PathComponentBoundaryPreventsPartialBasenameMatc
 TEST(DependencyGraphResolution, NoSelfEdgesEvenIfTargetMatchesOwnFilename) {
     MetricsEngine engine;
     FileMetrics fm;
+    fm.language = "cpp";
     fm.includeTargets = {"foo.h"};
     engine.addFile("foo.h", fm);
  
@@ -231,6 +239,7 @@ TEST(DependencyGraphResolution, NoSelfEdgesEvenIfTargetMatchesOwnFilename) {
 TEST(DependencyGraphResolution, DuplicateIncludesOfSameTargetDedupeToOneEdge) {
     MetricsEngine engine;
     FileMetrics main;
+    main.language = "cpp";
     main.includeTargets = {"foo.h", "foo.h"};
     engine.addFile("main.cpp", main);
     engine.addFile("foo.h", FileMetrics{});
@@ -245,6 +254,8 @@ TEST(DependencyGraphResolution, DuplicateIncludesOfSameTargetDedupeToOneEdge) {
 TEST(DependencyGraphResolution, FanInCountsMultipleDependents) {
     MetricsEngine engine;
     FileMetrics a, b;
+    a.language = "cpp";
+    b.language = "cpp";
     a.includeTargets = {"foo.h"};
     b.includeTargets = {"foo.h"};
     engine.addFile("a.cpp", a);
@@ -274,6 +285,7 @@ TEST(DependencyGraphResolution, OutputIsDeterministicallySorted) {
 TEST(DependencyGraphResolution, CalledTwiceReturnsSameResultBothTimes) {
     MetricsEngine engine;
     FileMetrics main;
+    main.language = "cpp";
     main.includeTargets = {"foo.h"};
     engine.addFile("main.cpp", main);
     engine.addFile("foo.h", FileMetrics{});
@@ -375,9 +387,12 @@ TEST(ReportGeneratorJsonDeps, SaveJsonToFileThreeArgMatchesToJson) {
  
 TEST(DependencyGraphEndToEnd, MixedCppFilesProduceCorrectGraph) {
     MetricsEngine engine;
-    engine.addFile("src/main.cpp",
-                    analyzeCpp("#include \"foo.h\"\n#include <vector>\nint main(){return 0;}\n"));
-    engine.addFile("src/foo.h", analyzeCpp("int foo();\n"));
+    auto mainFm = analyzeCpp("#include \"foo.h\"\n#include <vector>\nint main(){return 0;}\n");
+    mainFm.language = "cpp";
+    auto fooFm = analyzeCpp("int foo();\n");
+    fooFm.language = "cpp";
+    engine.addFile("src/main.cpp", mainFm);
+    engine.addFile("src/foo.h", fooFm);
  
     const auto graph = engine.buildDependencyGraph();
     const auto* mainFc = find(graph, "src/main.cpp");
