@@ -547,3 +547,22 @@ test("e2e: a cycle that was already there does not fail no_new_cycles", { skip: 
   const { r } = await check(dir, base);
   assert.equal(r.gate, "pass");
 });
+
+test("e2e: imports that exist only for the type checker close no cycle", { skip: !CAN_RUN }, async () => {
+  const cases = {
+    python: {
+      base: { "pkg/__init__.py": "", "pkg/a.py": "from .b import f\n\n\ndef g():\n    return f()\n", "pkg/b.py": "def f():\n    return 1\n" },
+      head: { "pkg/b.py": "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from .a import g\n\n\ndef f() -> \"g\":\n    return 1\n" },
+    },
+    typescript: {
+      base: { "src/a.ts": 'import { b } from "./b";\nexport const a = () => b();\n', "src/b.ts": "export const b = () => 1;\n" },
+      head: { "src/b.ts": 'import type { a } from "./a";\nexport const b = () => 1;\n' },
+    },
+  };
+  for (const [language, c] of Object.entries(cases)) {
+    const { dir, base } = repoWith({ ...c.base, "repo-sight.yml": CYCLE_GATE }, { ...c.head });
+    const { r, logs } = await check(dir, base);
+    assert.equal(r.gate, "pass", `${language}: ${logs}`);
+    assert.equal(r.exitCode, 0);
+  }
+});
