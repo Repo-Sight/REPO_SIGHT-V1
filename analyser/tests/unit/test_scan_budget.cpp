@@ -105,15 +105,18 @@ TEST(ScanBudgetEngine, SortInputsByPathUsesFilesystemPathOrdering) {
     EXPECT_EQ(got.front(), "a/b.py");
 }
 
-TEST(ScanBudgetDependencyGraph, SameBasenameResolvesToFirstFileInSortedOrderExcludingSelf) {
+TEST(ScanBudgetDependencyGraph, SameBasenameResolvesToTheIncluderFolderFirstAndTiesStayUnresolved) {
     MetricsEngine engine;
     FileMetrics user;
+    user.language = "cpp";
     user.includeTargets = {"util.h"};
     engine.addFile("lib/a/util.h", FileMetrics{});
     engine.addFile("lib/b/util.h", FileMetrics{});
     engine.addFile("lib/b/user.cpp", user);
-    // A file that includes its own basename must not resolve to itself.
+    // A file that includes its own basename must not resolve to itself, and with two equally distant
+    // candidates (lib/a and lib/b are both one folder from lib/c) it resolves to neither.
     FileMetrics self;
+    self.language = "cpp";
     self.includeTargets = {"util.h"};
     engine.addFile("lib/c/util.h", self);
 
@@ -123,17 +126,20 @@ TEST(ScanBudgetDependencyGraph, SameBasenameResolvesToFirstFileInSortedOrderExcl
             if (f.path == p) return f.dependsOn;
         return std::vector<std::string>{};
     };
-    EXPECT_EQ(dependsOn("lib/b/user.cpp"), std::vector<std::string>{"lib/a/util.h"});
-    EXPECT_EQ(dependsOn("lib/c/util.h"), std::vector<std::string>{"lib/a/util.h"});
+    EXPECT_EQ(dependsOn("lib/b/user.cpp"), std::vector<std::string>{"lib/b/util.h"});
+    EXPECT_TRUE(dependsOn("lib/c/util.h").empty());
 }
 
 TEST(ScanBudgetDependencyGraph, SubdirectoryAndDottedTargetsStillResolve) {
     MetricsEngine engine;
     FileMetrics cpp;
+    cpp.language = "cpp";
     cpp.includeTargets = {"common/types.h"};
     FileMetrics py;
+    py.language = "python";
     py.includeTargets = {"pkg.mod"};
     FileMetrics java;
+    java.language = "java";
     java.includeTargets = {"com.example.Util", "java.util.*"};
     engine.addFile("src/main.cpp", cpp);
     engine.addFile("include/common/types.h", FileMetrics{});
