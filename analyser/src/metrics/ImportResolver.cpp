@@ -3,6 +3,7 @@
 #include "common/NameHash.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <unordered_set>
 
@@ -35,6 +36,52 @@ bool up(std::string& dir) {
 bool endsWith(const std::string& s, const char* suffix) {
     const std::string x(suffix);
     return s.size() >= x.size() && s.compare(s.size() - x.size(), x.size(), x) == 0;
+}
+
+bool endsWithComponent(const std::string& path, const std::string& suffix) {
+    if (suffix.empty() || suffix.size() > path.size()) return false;
+    if (path.compare(path.size() - suffix.size(), suffix.size(), suffix) != 0) return false;
+    return path.size() == suffix.size() || path[path.size() - suffix.size() - 1] == '/';
+}
+
+std::string baseName(const std::string& p) {
+    const auto pos = p.find_last_of('/');
+    return pos == std::string::npos ? p : p.substr(pos + 1);
+}
+
+// How many leading folders two folder paths share.
+std::size_t sharedFolders(const std::string& a, const std::string& b) {
+    std::size_t shared = 0;
+    std::size_t i = 0;
+    while (i < a.size() && i < b.size()) {
+        const auto ea = std::min(a.find('/', i), a.size());
+        const auto eb = std::min(b.find('/', i), b.size());
+        if (ea - i != eb - i || a.compare(i, ea - i, b, i, eb - i) != 0) break;
+        ++shared;
+        i = ea + 1;
+    }
+    return shared;
+}
+
+// Of several files that all fit an import, the one closest to the importer; kNone if that is a tie
+// or if there is none. The importer itself never counts.
+std::size_t nearest(const PathIndex& index, const std::vector<std::size_t>& candidates,
+                    const std::string& fromDir, std::size_t self) {
+    std::size_t best = kNone;
+    std::size_t bestDepth = 0;
+    bool tie = false;
+    for (const std::size_t j : candidates) {
+        if (j == self) continue;
+        const std::size_t depth = sharedFolders(parentDir(index.pathAt(j)), fromDir);
+        if (best == kNone || depth > bestDepth) {
+            best = j;
+            bestDepth = depth;
+            tie = false;
+        } else if (depth == bestDepth) {
+            tie = true;
+        }
+    }
+    return tie ? kNone : best;
 }
 
 // dir + rel with "." and ".." folded. False when ".." would climb out of the tree.
@@ -76,13 +123,88 @@ std::string toSlashes(std::string path) {
 }
 
 PathIndex::PathIndex(const std::vector<std::string>& paths) {
+    m_paths.reserve(paths.size());
     m_byPath.reserve(paths.size());
-    for (std::size_t i = 0; i < paths.size(); ++i) m_byPath.emplace(toSlashes(paths[i]), i);
+    m_byBasename.reserve(paths.size());
+    for (std::size_t i = 0; i < paths.size(); ++i) {
+        m_paths.push_back(toSlashes(paths[i]));
+        m_byPath.emplace(m_paths.back(), i);
+        m_byBasename[baseName(m_paths.back())].push_back(i);
+    }
+}
+
+std::vector<std::size_t> PathIndex::findBySuffix(const std::string& slashSuffix) const {
+    std::vector<std::size_t> out;
+    const auto it = m_byBasename.find(baseName(slashSuffix));
+    if (it == m_byBasename.end()) return out;
+    for (const std::size_t i : it->second) if (endsWithComponent(m_paths[i], slashSuffix)) out.push_back(i);
+    return out;
 }
 
 std::size_t PathIndex::find(const std::string& slashPath) const {
     const auto it = m_byPath.find(slashPath);
     return it == m_byPath.end() ? kNone : it->second;
+}
+
+// ---- C and C++ ---------------------------------------------------------------------------------------
+
+std::size_t resolveCInclude(const PathIndex& index, const std::string& fromPath, const std::string& target) {
+    std::string t = toSlashes(target);
+    while (t.rfind("./", 0) == 0) t.erase(0, 2);
+    if (t.empty() || t.front() == '/') return kNone;
+
+    const std::string from = toSlashes(fromPath);
+    const std::size_t self = index.find(from);
+    const std::string fromDir = parentDir(from);
+
+    std::string joined;
+    if (normalizeJoin(fromDir, t, joined)) {
+        const std::size_t j = index.find(joined);
+        if (j != kNone && j != self) return j;
+    }
+    // "../x.h" climbs out of wherever it is written; as a tail it would mean nothing.
+    if (t.find("..") != std::string::npos) return kNone;
+    return nearest(index, index.findBySuffix(t), fromDir, self);
+}
+
+// ---- Java --------------------------------------------------------------------------------------------
+
+std::size_t resolveJavaImport(const PathIndex& index, const std::string& fromPath, const std::string& target) {
+    if (target.empty() || target.back() == '*') return kNone;
+
+    std::vector<std::string> seg;
+    std::size_t start = 0;
+    for (std::size_t i = 0; i <= target.size(); ++i) {
+        if (i < target.size() && target[i] != '.') {
+            const unsigned char c = static_cast<unsigned char>(target[i]);
+            if (!(std::isalnum(c) || c == '_' || c == '$' || c >= 0x80)) return kNone;
+            continue;
+        }
+        if (i == start) return kNone;
+        seg.push_back(target.substr(start, i - start));
+        start = i + 1;
+    }
+    if (seg.size() < 2) return kNone;
+
+    const std::string from = toSlashes(fromPath);
+    const std::size_t self = index.find(from);
+    const std::string fromDir = parentDir(from);
+
+    // The whole name, then without a trailing member (`a.b.C.method`) or nested class (`a.b.C.Inner`).
+    for (std::size_t strip = 0; strip <= 2 && seg.size() - strip >= 2; ++strip) {
+        const std::size_t n = seg.size() - strip;
+        if (strip > 0 && !(seg[n - 1][0] >= 'A' && seg[n - 1][0] <= 'Z')) continue;
+        std::string path;
+        for (std::size_t k = 0; k < n; ++k) {
+            if (k > 0) path += '/';
+            path += seg[k];
+        }
+        path += ".java";
+        const auto cands = index.findBySuffix(path);
+        if (cands.empty()) continue;
+        return nearest(index, cands, fromDir, self); // found the class; ambiguity does not send us looking further
+    }
+    return kNone;
 }
 
 // ---- JavaScript / TypeScript -------------------------------------------------------------------------
