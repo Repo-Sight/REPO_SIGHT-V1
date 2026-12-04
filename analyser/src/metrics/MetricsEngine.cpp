@@ -80,16 +80,6 @@ double avgFnLength(const MetricAccumulator& acc) {
 }
   
 
-bool pathEndsWithComponent(const std::string& path, const std::string& candidate) {
-    if (candidate.empty() || candidate.size() > path.size()) return false;
-    if (path.compare(path.size() - candidate.size(), candidate.size(), candidate) != 0)
-        return false;
-    const auto boundaryIdx = path.size() - candidate.size();
-    if (boundaryIdx == 0) return true;
-    const char before = path[boundaryIdx - 1];
-    return before == '/' || before == '\\';
-}
-
 // ------------------------------------------------------------
 // Duplication detection (Phase 6a)
 //
@@ -482,16 +472,22 @@ DependencyGraph MetricsEngine::buildDependencyGraph() const {
         if (srcIdxIt == indexByPath.end()) continue;
         const std::size_t srcIdx = srcIdxIt->second;
 
+        // An import that exists only for the type checker (`import type`, `if TYPE_CHECKING:`) runs nothing,
+        // so it draws no edge: counting it turned most cycles of typed code into cycles nothing executes.
+        const auto typeOnly = [&fm](std::size_t k) { return k < fm.includeTypeOnly.size() && fm.includeTypeOnly[k]; };
+
         if (fm.language == "javascript" || fm.language == "typescript") {
-            for (const auto& target : fm.includeTargets) {
-                const std::size_t j = resolveJsImport(pathIndex, srcPath, fm.language, target);
+            for (std::size_t k = 0; k < fm.includeTargets.size(); ++k) {
+                if (typeOnly(k)) continue;
+                const std::size_t j = resolveJsImport(pathIndex, srcPath, fm.language, fm.includeTargets[k]);
                 if (j != PathIndex::npos) addEdge(srcIdx, j);
             }
             continue;
         }
         if (fm.language == "python") {
-            for (const auto& target : fm.includeTargets) {
-                const std::size_t j = resolvePythonImport(pathIndex, srcPath, target);
+            for (std::size_t k = 0; k < fm.includeTargets.size(); ++k) {
+                if (typeOnly(k)) continue;
+                const std::size_t j = resolvePythonImport(pathIndex, srcPath, fm.language, fm.includeTargets[k]);
                 if (j != PathIndex::npos) addEdge(srcIdx, j);
             }
             continue;
