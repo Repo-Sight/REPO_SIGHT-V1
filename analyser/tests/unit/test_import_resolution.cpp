@@ -371,6 +371,87 @@ TEST(JavaImportEdges, AFileDoesNotDependOnItself) {
     EXPECT_TRUE(deps(g, "p/Main.java").empty());
 }
 
+// ---- type-only imports -----------------------------------------------------------------------------------
+
+namespace {
+std::vector<bool> flagsOf(const FileMetrics& fm) {
+    EXPECT_EQ(fm.includeTargets.size(), fm.includeTypeOnly.size());
+    EXPECT_EQ(fm.includeTargets.size(), static_cast<std::size_t>(fm.includeCount));
+    return fm.includeTypeOnly;
+}
+using B = std::vector<bool>;
+} // namespace
+
+TEST(TypeOnlyImports, PythonMarksTheBodyOfIfTypeCheckingAndNothingElse) {
+    const auto fm = py(
+        "from __future__ import annotations\n"
+        "from typing import TYPE_CHECKING\n"
+        "import os\n"
+        "\n"
+        "if TYPE_CHECKING:\n"
+        "    from .a import A\n"
+        "    from .b import (\n"
+        "        B,\n"
+        "    )\n"
+        "else:\n"
+        "    import json\n"
+        "import sys\n"
+        "\n"
+        "def f():\n"
+        "    pass\n");
+    EXPECT_EQ(fm.includeTargets, (V{"__future__", "typing", "os", ".a", ".b", "json", "sys"}));
+    EXPECT_EQ(flagsOf(fm), (B{false, false, false, true, true, false, false}));
+}
+
+TEST(TypeOnlyImports, PythonReadsQualifiedAndNestedTypeCheckingAndRejectsOtherConditions) {
+    const auto fm = py(
+        "import typing\n"
+        "def f():\n"
+        "    if typing.TYPE_CHECKING:\n"
+        "        import a\n"
+        "    import b\n"
+        "if not TYPE_CHECKING:\n"
+        "    import c\n"
+        "if TYPE_CHECKING and flag:\n"
+        "    import d\n"
+        "if TYPE_CHECKING: import e\n");
+    EXPECT_EQ(fm.includeTargets, (V{"typing", "a", "b", "c", "d"}));
+    EXPECT_EQ(flagsOf(fm), (B{false, true, false, false, false}));
+}
+
+TEST(TypeOnlyImports, TypeScriptMarksImportTypeAndAllTypeSpecifiers) {
+    const auto fm = ts(
+        "import type { A } from \"./a\";\n"
+        "import type B from \"./b\";\n"
+        "import type * as ns from \"./c\";\n"
+        "import { type D, type E } from \"./d\";\n"
+        "import { type F, G } from \"./e\";\n"
+        "import type from \"./f\";\n"
+        "import { type } from \"./g\";\n"
+        "import H from \"./h\";\n");
+    EXPECT_EQ(fm.includeTargets, (V{"./a", "./b", "./c", "./d", "./e", "./f", "./g", "./h"}));
+    EXPECT_EQ(flagsOf(fm), (B{true, true, true, true, false, false, false, false}));
+}
+
+TEST(TypeOnlyImports, PythonCycleThatOnlyTypeCheckingClosesIsNoCycleButTheRuntimeEdgeStays) {
+    const auto g = graphOf({{"pkg/__init__.py", py("")},
+                            {"pkg/a.py", py("from .b import f\n")},
+                            {"pkg/b.py", py("from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from .a import g\n")}});
+    EXPECT_EQ(deps(g, "pkg/a.py"), V{"pkg/b.py"});
+    EXPECT_TRUE(deps(g, "pkg/b.py").empty());
+}
+
+TEST(TypeOnlyImports, TypeScriptCycleThatOnlyImportTypeClosesIsNoCycle) {
+    const auto g = graphOf({{"a.ts", ts("import { b } from \"./b\";\n")}, {"b.ts", ts("import type { A } from \"./a\";\n")}});
+    EXPECT_EQ(deps(g, "a.ts"), V{"b.ts"});
+    EXPECT_TRUE(deps(g, "b.ts").empty());
+}
+
+TEST(TypeOnlyImports, ARuntimeImportOfTheSameFileKeepsTheEdge) {
+    const auto g = graphOf({{"a.ts", ts("import { b } from \"./b\";\n")}, {"b.ts", ts("import type { A } from \"./a\";\nimport { a } from \"./a\";\n")}});
+    EXPECT_EQ(deps(g, "b.ts"), V{"a.ts"});
+}
+
 // ---- unchanged languages --------------------------------------------------------------------------------
 
 TEST(ImportEdgesOtherLanguages, ACppFileStillUsesSuffixMatching) {
