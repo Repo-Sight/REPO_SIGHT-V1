@@ -4,6 +4,7 @@
 #include "lexer/CppLexer.h"
 #include "lexer/CSharpLexer.h"
 #include "lexer/GoLexer.h"
+#include "parser/GoParser.h"
 #include "lexer/JavaLexer.h"
 #include "lexer/JavaScriptLexer.h"
 #include "lexer/PythonLexer.h"
@@ -107,8 +108,10 @@ namespace cma {
             CppParser parser(tokens, totalLines);
             return parser.analyze();
         }
-     case Language::Go:
-            return {};  // GoParser lands with item 12 step 3; unreachable until ".go" is mapped
+      case Language::Go: {
+            GoParser parser(tokens, totalLines);
+            return parser.analyze();
+        }
     }
     return {}; // unreachable, same rationale as tokenizeSource() above
 }
