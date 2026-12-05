@@ -37,6 +37,7 @@ namespace cma {
         case Language::JavaScript: return checkJavaScriptRules(path, tokens, fm);
         case Language::CSharp:     return checkCSharpRules(path, tokens, fm);
         case Language::C:          return checkCRules(path, tokens, fm);
+        case Language::Go:         return {};  // GoRules land with item 12 step 4; unreachable until ".go" is mapped
     }
     return {};
 }
