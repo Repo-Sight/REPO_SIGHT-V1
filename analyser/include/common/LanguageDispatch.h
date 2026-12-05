@@ -3,6 +3,7 @@
 #include "Language.h"
 #include "lexer/CppLexer.h"
 #include "lexer/CSharpLexer.h"
+#include "lexer/GoLexer.h"
 #include "lexer/JavaLexer.h"
 #include "lexer/JavaScriptLexer.h"
 #include "lexer/PythonLexer.h"
@@ -60,6 +61,10 @@ namespace cma {
             CppLexer lexer(source, CppLexer::Dialect::C);
             return lexer.tokenize();
         }
+        case Language::Go: {
+            GoLexer lexer(source);
+            return lexer.tokenize();
+        }
     }
     return {}; // unreachable while every Language enumerator has a case
                // above; kept so a future enumerator added without a
@@ -102,6 +107,8 @@ namespace cma {
             CppParser parser(tokens, totalLines);
             return parser.analyze();
         }
+     case Language::Go:
+            return {};  // GoParser lands with item 12 step 3; unreachable until ".go" is mapped
     }
     return {}; // unreachable, same rationale as tokenizeSource() above
 }
