@@ -42,6 +42,7 @@ add_library(cma_parser STATIC
     src/parser/TypeScriptParser.cpp
     src/parser/JavaScriptParser.cpp
     src/parser/CSharpParser.cpp
+    src/parser/GoParser.cpp
 )
 target_include_directories(cma_parser PUBLIC ${INCLUDE_DIR})
 target_link_libraries(cma_parser PUBLIC cma_lexer)
