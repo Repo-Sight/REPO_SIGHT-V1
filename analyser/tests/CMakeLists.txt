@@ -19,6 +19,7 @@ add_executable(cma_tests
     unit/test_csharp_lexer.cpp
     unit/test_csharp_parser.cpp
     unit/test_go_lexer.cpp
+    unit/test_go_parser.cpp
     unit/test_report_generator.cpp
     unit/test_dependency_graph.cpp
     unit/test_import_resolution.cpp
