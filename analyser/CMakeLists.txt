@@ -21,7 +21,7 @@ add_library(cma_lexer STATIC
     src/lexer/TypeScriptLexer.cpp
     src/lexer/JavaScriptLexer.cpp
     src/lexer/CSharpLexer.cpp
-
+    src/lexer/GoLexer.cpp
 )
 target_include_directories(cma_lexer PUBLIC ${INCLUDE_DIR})
 
