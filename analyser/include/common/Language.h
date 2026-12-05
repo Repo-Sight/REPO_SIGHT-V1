@@ -47,6 +47,9 @@ enum class Language {
     JavaScript,
     CSharp,
     C,          // Phase 1 item 4 (V3): reuses the C++ lexer (C dialect) and parser; own rule set.
+    Go,         // Phase 5 item 12 (V3): GoLexer only so far. ".go" is deliberately NOT in
+                // kExtensionMap yet; it is added with the parser and rules, so a Go file never
+                // reaches a front-end that cannot finish the job.
 };
  
 // Maps a file extension to the Language that should analyze it, or
@@ -110,13 +113,14 @@ enum class Language {
 // JavaRules.cpp for Violation::language ("cpp"/"python"/"java").
 [[nodiscard]] inline std::string languageToString(Language lang) noexcept {
    switch (lang) {
-       case Language::Cpp:        return "cpp";
-       case Language::Python:     return "python";
-       case Language::Java:       return "java";
+     case Language::Cpp:        return "cpp";
+     case Language::Python:     return "python";
+     case Language::Java:       return "java";
      case Language::TypeScript: return "typescript";
      case Language::JavaScript: return "javascript";
      case Language::CSharp:     return "csharp";
      case Language::C:          return "c";
+     case Language::Go:         return "go";
    }
     return "unknown";
 }
