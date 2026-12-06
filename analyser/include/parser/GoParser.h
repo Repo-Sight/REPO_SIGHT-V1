@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BraceBlockAnalyzer.h"
+#include "GoSyntax.h"
 #include "ParseResult.h"
 #include "lexer/Token.h"
 
@@ -60,9 +61,7 @@ private:
 
     // Index of the matching closer for the '(' '[' or '{' at openIdx, or m_tokens.size().
     [[nodiscard]] std::size_t matchClose(std::size_t openIdx) const;
-    // From just after a parameter list: index of the body '{', or m_tokens.size() when what
-    // follows is not a function body (a function type, or a declaration without one).
-    [[nodiscard]] std::size_t findBody(std::size_t afterParams) const;
+    
     // First token of each entry in a `( ... )` group, entries separated by ';'.
     [[nodiscard]] std::vector<std::size_t> groupEntryStarts(std::size_t openParenIdx) const;
     // Identifiers in `a, b, c` starting at startIdx, without `_`.
