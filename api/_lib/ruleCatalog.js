@@ -167,6 +167,33 @@ const FAMILIES = {
     why: "Failures vanish silently, so bugs surface later, far from their cause, and are hard to diagnose.",
     fix: "Log the error, handle it meaningfully, or re-throw it. If ignoring it is intentional, add a comment saying why.",
   },
+  "empty-error-branch": {
+    title: "Error checked, then ignored",
+    what: "An if err != nil branch has an empty body: the error is detected and then dropped.",
+    why: "Failures vanish silently, so the program carries on in a bad state and the bug surfaces later, far from its cause.",
+    fix: "Return the error (wrapped with fmt.Errorf(\"...: %w\", err)), log it, or handle it. If ignoring it is deliberate, say why in a comment.",
+  },
+  "defer-in-loop": {
+    title: "defer inside a loop",
+    what: "A defer statement sits directly in a loop body, so it runs when the surrounding function returns, not at the end of each iteration.",
+    why: "Files, connections and locks opened in the loop stay open until the function ends. With many iterations that exhausts file handles or memory, and a lock held across iterations can deadlock.",
+    fix: "Move the loop body into its own function so defer runs once per iteration, or close the resource explicitly at the end of each pass.",
+    caveat: "A loop that runs a handful of times is harmless; the risk grows with the iteration count.",
+  },
+  "world-writable-perm": {
+    title: "World-writable file or directory permissions",
+    what: "A file or directory is created or changed with a mode that lets every user on the machine write to it (such as 0666 or 0777).",
+    why: "Any local user or compromised process can modify the file, which can turn into code execution or tampering when it is a config, script or data store.",
+    fix: "Use 0644 for files and 0755 for directories, or tighter (0600 / 0700) for anything private.",
+    caveat: "The process umask can clear some of these bits at run time; the code still asks for more than it should.",
+  },
+  "http-no-timeout": {
+    title: "HTTP server with no timeouts",
+    what: "The code starts a server with http.ListenAndServe (or Serve), which uses a default server that has no read or write timeouts.",
+    why: "A client that connects and sends data slowly, or never finishes, keeps its connection open indefinitely. A few hundred of those can exhaust the server's connections or memory (slowloris).",
+    fix: "Create an http.Server with ReadHeaderTimeout, ReadTimeout and WriteTimeout (and IdleTimeout), and call its ListenAndServe method.",
+    caveat: "Fine for examples and tools that only listen on localhost; it matters for anything reachable from untrusted networks.",
+  },
   "catch-all-cpp": {
     title: "Empty catch(...) block",
     what: "A catch(...) block swallows every possible exception and does nothing.",
@@ -454,6 +481,27 @@ export const RULES = {
   "c-complex-function": r("complex-function", "medium", "high"),
   "c-unreviewed-placeholder": r("unreviewed-placeholder", "medium", "medium"),
   "c-todo-without-ticket": r("todo-no-ticket", "low", "high"),
+
+  // ---- Go (Phase 5 item 12) ----
+  "go-sec-hardcoded-secret": r("hardcoded-secret", "critical", "medium", "Read it from an environment variable (os.Getenv) or a secret manager, rotate the credential if it was real, and purge it from git history."),
+  "go-sec-secret-token": r("secret-token", "critical", "high", "Read it at runtime with os.Getenv or a secret manager, revoke and rotate the key, and purge the old one from git history."),
+  "go-sec-command-exec": r("command-exec", "high", "medium", "Run a fixed program with exec.Command(\"prog\", args...) and no shell, and validate any value that reaches an argument against an allowlist."),
+  "go-sec-sql-string-concat": r("sql-concat", "high", "medium", "Use placeholders ($1 for Postgres, ? for MySQL and SQLite) and pass the values as arguments to Query / Exec instead of building the SQL text."),
+  "go-sec-weak-hash": r("weak-hash", "medium", "low", "Use crypto/sha256 or sha512 for integrity checks, and bcrypt, scrypt or argon2 (golang.org/x/crypto) for passwords."),
+  "go-sec-weak-random": r("weak-random", "medium", "low", "Use crypto/rand for tokens, keys and nonces. math/rand is fine for non-security work such as jitter or shuffling."),
+  "go-sec-insecure-tls": {
+    ...r("tls-disabled", "high", "high", "Remove InsecureSkipVerify and trust the right CA instead (set RootCAs in tls.Config)."),
+    what: "The code sets InsecureSkipVerify to true, so HTTPS certificates are not verified.",
+  },
+  "go-sec-world-writable-perm": r("world-writable-perm", "medium", "high"),
+  "go-sec-http-serve-no-timeout": r("http-no-timeout", "medium", "medium"),
+  "go-empty-error-branch": r("empty-error-branch", "medium", "high"),
+  "go-defer-in-loop": r("defer-in-loop", "medium", "high"),
+  "go-long-function": r("long-function", "medium", "high"),
+  "go-deep-nesting": r("deep-nesting", "medium", "high"),
+  "go-complex-function": r("complex-function", "medium", "high"),
+  "go-unreviewed-placeholder": r("unreviewed-placeholder", "medium", "medium"),
+  "go-todo-without-ticket": r("todo-no-ticket", "low", "high"),
 };
 
 const LANGUAGE_BY_PREFIX = {
@@ -464,6 +512,7 @@ const LANGUAGE_BY_PREFIX = {
   js: "javascript",
   ts: "typescript",
   csharp: "csharp",
+  go: "go",
 };
 
 // Resolves a ruleId to its full, display-ready catalog entry, or null for a
