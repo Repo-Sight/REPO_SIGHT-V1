@@ -1,4 +1,5 @@
 #include "parser/GoParser.h"
+#include "parser/GoSyntax.h"
 
 #include <utility>
 
@@ -179,79 +180,7 @@ void GoParser::handleKeyword(std::size_t idx) {
 }
 
 std::size_t GoParser::matchClose(std::size_t openIdx) const {
-    const std::size_t n = m_tokens.size();
-    if (openIdx >= n) return n;
-
-    TokenType open = m_tokens[openIdx].type;
-    TokenType close;
-    if      (open == TokenType::OPEN_PAREN)   close = TokenType::CLOSE_PAREN;
-    else if (open == TokenType::OPEN_BRACKET) close = TokenType::CLOSE_BRACKET;
-    else if (open == TokenType::OPEN_BRACE)   close = TokenType::CLOSE_BRACE;
-    else return n;
-
-    int depth = 1;
-    for (std::size_t i = openIdx + 1; i < n; ++i) {
-        if (m_tokens[i].type == open)  ++depth;
-        if (m_tokens[i].type == close) { if (--depth == 0) return i; }
-        if (m_tokens[i].type == TokenType::END_OF_FILE) break;
-    }
-    return n;
-}
-
-std::size_t GoParser::findBody(std::size_t i) const {
-    const std::size_t n = m_tokens.size();
-
-    while (i < n) {
-        const Token& t = m_tokens[i];
-        switch (t.type) {
-            case TokenType::NEWLINE:
-            case TokenType::LINE_COMMENT:
-            case TokenType::BLOCK_COMMENT:
-            case TokenType::IDENTIFIER:
-                ++i;
-                break;
-
-            case TokenType::OPEN_BRACE:
-                return i;
-
-            case TokenType::OPEN_PAREN:      // result list `(int, error)`
-            case TokenType::OPEN_BRACKET: {  // `[]T`, `[N]T`, `map[K]V`
-                const std::size_t close = matchClose(i);
-                if (close >= n) return n;
-                i = close + 1;
-                break;
-            }
-
-            case TokenType::KEYWORD:
-                if (t.value == "interface" || t.value == "struct") {
-                    // `interface{}` / `struct{...}` as a result type: its braces are not the body.
-                    ++i;
-                    while (i < n && isComment(m_tokens[i])) ++i;
-                    if (i < n && m_tokens[i].type == TokenType::OPEN_BRACE) {
-                        const std::size_t close = matchClose(i);
-                        if (close >= n) return n;
-                        i = close + 1;
-                    }
-                    break;
-                }
-                if (t.value == "func" || t.value == "chan" || t.value == "map") {
-                    ++i;
-                    break;
-                }
-                return n;
-
-            case TokenType::OPERATOR:
-                if (t.value == "." || t.value == "*" || t.value == "<-" || t.value == "~") {
-                    ++i;
-                    break;
-                }
-                return n;
-
-            default:
-                return n;  // ';' ',' ')' '}' '=' ... : nothing that can be part of a result type
-        }
-    }
-    return n;
+    return go::matchClose(m_tokens, openIdx);
 }
 
 std::string GoParser::receiverTypeName(std::size_t openIdx, std::size_t closeIdx) const {
@@ -282,54 +211,18 @@ std::string GoParser::anonymousName(std::size_t funcIdx) const {
 }
 
 void GoParser::tryBeginFunction(std::size_t funcIdx) {
-    const std::size_t n = m_tokens.size();
-
-    // `[]func(){...}` and `map[K]func(){...}`: a function type inside a composite literal, whose
-    // '{' opens the literal, not a body.
-    if (funcIdx > 0 && m_tokens[funcIdx - 1].type == TokenType::CLOSE_BRACKET) return;
-
-    const std::size_t j = funcIdx + 1;
-    if (j >= n) return;
+    go::FuncHead head;
+    if (!go::parseFuncHead(m_tokens, funcIdx, head)) return;
+    if (!m_claimedBodies.insert(head.body).second) return;
 
     std::string name;
     std::string receiver;
-    std::size_t paramsOpen = n;
-
-    if (m_tokens[j].type == TokenType::IDENTIFIER) {
-        // func Name(...)  or  func Name[T any](...)
-        name = m_tokens[j].value;
-        paramsOpen = j + 1;
-        if (paramsOpen < n && m_tokens[paramsOpen].type == TokenType::OPEN_BRACKET) {
-            const std::size_t close = matchClose(paramsOpen);
-            if (close >= n) return;
-            paramsOpen = close + 1;
-        }
-    } else if (m_tokens[j].type == TokenType::OPEN_PAREN) {
-        const std::size_t close = matchClose(j);
-        if (close >= n) return;
-        if (close + 2 < n &&
-            m_tokens[close + 1].type == TokenType::IDENTIFIER &&
-            m_tokens[close + 2].type == TokenType::OPEN_PAREN) {
-            // func (r T) Name(...)
-            receiver   = receiverTypeName(j, close);
-            name       = m_tokens[close + 1].value;
-            paramsOpen = close + 2;
-        } else {
-            // func(...) ...  a literal (or a function type, which findBody() rejects)
-            name       = anonymousName(funcIdx);
-            paramsOpen = j;
-        }
+    if (head.nameIdx != go::kNone) {
+        name = m_tokens[head.nameIdx].value;
+        if (head.recvOpen != go::kNone) receiver = receiverTypeName(head.recvOpen, head.recvClose);
     } else {
-        return;
+        name = anonymousName(funcIdx);
     }
-
-    if (paramsOpen >= n || m_tokens[paramsOpen].type != TokenType::OPEN_PAREN) return;
-    const std::size_t paramsClose = matchClose(paramsOpen);
-    if (paramsClose >= n) return;
-
-    const std::size_t body = findBody(paramsClose + 1);
-    if (body >= n) return;
-    if (!m_claimedBodies.insert(body).second) return;
 
     PendingFunction pf;
     pf.info.name      = receiver.empty() ? name : receiver + "." + name;
