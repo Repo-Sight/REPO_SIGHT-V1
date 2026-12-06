@@ -1,7 +1,7 @@
 // api/rules.js
 //
 // GET /api/rules
-// Optional filters: ?language=python|cpp|java|javascript|typescript|csharp
+// Optional filters: ?language=python|cpp|java|javascript|typescript|csharp|go
 //                   ?category=security|style
 //
 // Serves the rule catalog (api/_lib/ruleCatalog.js): every analyser rule's
@@ -10,7 +10,7 @@
 // view and any future /rules SEO pages can all read one source of truth.
 import { listRules, TIERS, CONFIDENCES } from "./_lib/ruleCatalog.js";
 
-const LANGUAGES = new Set(["cpp", "python", "java", "javascript", "typescript", "csharp"]);
+const LANGUAGES = new Set(["cpp", "python", "java", "javascript", "typescript", "csharp", "go"]);
 const CATEGORIES = new Set(["security", "style"]);
 
 const first = v => (Array.isArray(v) ? v[0] : v);
