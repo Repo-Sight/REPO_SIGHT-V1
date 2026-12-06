@@ -87,6 +87,7 @@ int decisionPoints(Language lang, const std::vector<Token>& tk, std::size_t i,
     }
 
     if (t.value != "?") return 0;
+    if (lang == Language::Go) return 0;  // Go has no ternary or nullish operator
 
     // Java / C++: every '?' is a ternary.
     if (lang == Language::Java || lang == Language::Cpp || lang == Language::C) return 1;
