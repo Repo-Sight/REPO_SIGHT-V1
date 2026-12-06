@@ -1,4 +1,4 @@
-#include "rules/SlopRules.h"
+    #include "rules/SlopRules.h"
 
 #include <cctype>
 #include <cstddef>
@@ -26,6 +26,7 @@ SlopIds idsFor(Language lang) {
         case Language::JavaScript: return {"js-complex-function",     "js-unreviewed-placeholder"};
         case Language::CSharp:     return {"csharp-complex-function", "csharp-unreviewed-placeholder"};
         case Language::C:          return {"c-complex-function",      "c-unreviewed-placeholder"};
+        case Language::Go:         return {"go-complex-function",     "go-unreviewed-placeholder"};
     }
     return {nullptr, nullptr};
 }
