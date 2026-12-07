@@ -38,7 +38,7 @@ export const TOOL_DEFS = [
   {
     name: "scan",
     description:
-      "Scan a directory with the REPO-SIGHT static analyser (C, C++, Python, Java, TypeScript, JavaScript, C#). Returns the code health score and grade, the highest-impact findings, each with a stable fingerprint `fp`, hotspots and dependency cycles. Runs locally; nothing is uploaded.",
+      "Scan a directory with the REPO-SIGHT static analyser (C, C++, Python, Java, TypeScript, JavaScript, C#, Go). Returns the code health score and grade, the highest-impact findings, each with a stable fingerprint `fp`, hotspots and dependency cycles. Runs locally; nothing is uploaded.",
     inputSchema: {
       type: "object",
       properties: {
@@ -68,9 +68,9 @@ export const TOOL_DEFS = [
 ];
 
 /**
- * root   the project root every path is confined to
- * bin    the engine binary (Linux x64)
- * deps   test seams: { runEngine, gitShow }
+- root   the project root every path is confined to
+- bin    the engine binary (Linux x64)
+- deps   test seams: { runEngine, gitShow }
  */
 export function createTools({ root, bin, deps = {} }) {
   const engine = deps.runEngine ?? runEngine;
