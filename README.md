@@ -1,6 +1,6 @@
 # REPO-SIGHT
 
-Free static code analysis for C, C++, Python, Java, TypeScript, JavaScript and C#. Paste a public GitHub URL and get a graded health report: size, structure, complexity, duplication, security hotspots and rule violations. Sign-in is optional for public repositories and required for private ones.
+Free static code analysis for C, C++, Python, Java, TypeScript, JavaScript, C# and Go. Paste a public GitHub URL and get a graded health report: size, structure, complexity, duplication, security hotspots and rule violations. Sign-in is optional for public repositories and required for private ones.
 
 Live site: https://www.repo-sight.com/
 
