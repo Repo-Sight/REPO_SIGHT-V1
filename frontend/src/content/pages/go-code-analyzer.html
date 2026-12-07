@@ -1,0 +1,120 @@
+<section class="tool-hero">
+      <h1>Go Code Analyzer</h1>
+      <p class="section-sub">Paste a public GitHub URL and REPO-SIGHT reads your Go source directly &mdash; complexity, error-handling pitfalls, and 16 rules built specifically for Go. Free.</p>
+      <div class="tool-hero-ctas">
+        <a href="/#analyze" class="btn-primary">Analyze a repo free</a>
+      </div>
+    </section>
+
+    <section class="features">
+      <h2>What REPO-SIGHT checks in your Go code</h2>
+      <p class="section-sub">16 rules, tuned for Go &mdash; 9 of them security-specific. Every <code>.go</code> file in the repo is analyzed.</p>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>
+          </div>
+          <h3>Complexity &amp; structure</h3>
+          <p>Cyclomatic complexity, max nesting depth (<code>go-deep-nesting</code> flags files past 6 levels), and functions over 100 lines &mdash; the same thresholds used in the health score.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>
+          </div>
+          <h3>Ignored errors &amp; panics</h3>
+          <p><code>go-empty-error-branch</code> catches <code>if err != nil {}</code> blocks that swallow errors silently, and <code>go-panic-call</code> flags raw <code>panic()</code> calls that crash callers instead of returning an error.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>
+          </div>
+          <h3>Package hygiene &amp; debug output</h3>
+          <p><code>go-dot-import</code> catches <code>import . &quot;...&quot;</code> declarations that pollute package scope, and <code>go-fmt-print</code> flags stray <code>fmt.Println</code>/<code>fmt.Printf</code> calls left in production code.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon feature-icon-accent">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-2-2M16 6l2-2M12 7v2M9 9h6a3 3 0 013 3v3a6 6 0 01-12 0v-3a3 3 0 013-3z"/></svg>
+          </div>
+          <h3>Command &amp; SQL injection</h3>
+          <p><code>go-sec-exec-command</code> flags <code>exec.Command</code> invocations to review for untrusted arguments, and <code>go-sec-sql-string-concat</code> flags SQL queries built by string concatenation.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon feature-icon-accent">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-2-2M16 6l2-2M12 7v2M9 9h6a3 3 0 013 3v3a6 6 0 01-12 0v-3a3 3 0 013-3z"/></svg>
+          </div>
+          <h3>Weak crypto, TLS &amp; secrets</h3>
+          <p>Weak hashes (<code>crypto/md5</code>, <code>crypto/sha1</code>), weak ciphers, <code>math/rand</code> in security-sensitive paths, <code>InsecureSkipVerify: true</code>, <code>unsafe.Pointer</code>, and hardcoded secrets round out 9 security checks in total.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon feature-icon-accent">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="10" height="10" rx="1.5"/><rect x="10" y="10" width="10" height="10" rx="1.5"/></svg>
+          </div>
+          <h3>Duplication &amp; debt</h3>
+          <p>Token-based clone detection across the whole repo, plus every TODO/FIXME counted &mdash; <code>go-todo-without-ticket</code> flags the ones with no ticket reference.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="tool-example">
+      <div class="tool-example-card">
+        <span class="finding-severity">High &middot; example finding</span>
+        <pre><code>tlsConfig := &amp;tls.Config{
+    InsecureSkipVerify: true,
+}</code></pre>
+        <p class="finding-note">Illustrative example. <code>go-sec-insecure-tls</code>: setting <code>InsecureSkipVerify: true</code> disables TLS certificate verification and leaves the connection open to man-in-the-middle attacks.</p>
+      </div>
+    </section>
+
+    <section class="tool-faq">
+      <h2>Frequently asked questions</h2>
+      <details class="faq-item">
+        <summary>Does REPO-SIGHT compile or run my Go code?</summary>
+        <p>No. It's static analysis only &mdash; a lexer and parser walk your <code>.go</code> source files directly, with no <code>go build</code>, module download, or execution step.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Which Go files does it analyze?</summary>
+        <p>Every <code>.go</code> file in the repository, including package functions, struct methods with pointer or value receivers, and anonymous function literals.</p>
+      </details>
+      <details class="faq-item">
+        <summary>How is this different from golangci-lint or staticcheck?</summary>
+        <p>Those run locally inside a Go toolchain with module dependencies resolved. REPO-SIGHT runs from a GitHub URL alone in seconds and rolls quality and security checks into a single project health score.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Is it actually free?</summary>
+        <p>Yes &mdash; no tiers, no paywalled metrics. A small amount of advertising covers hosting instead of a paid plan.</p>
+      </details>
+    </section>
+
+    <section class="tool-crosslinks">
+      <h2>Other languages</h2>
+      <div class="tool-crosslinks-grid">
+        <a href="/c-code-analyzer.html">C analyzer</a>
+        <a href="/cpp-code-analyzer.html">C++ analyzer</a>
+        <a href="/python-code-analyzer.html">Python analyzer</a>
+        <a href="/java-code-analyzer.html">Java analyzer</a>
+        <a href="/typescript-code-analyzer.html">TypeScript analyzer</a>
+        <a href="/javascript-code-analyzer.html">JavaScript analyzer</a>
+        <a href="/csharp-code-analyzer.html">C# analyzer</a>
+        <a href="/go-code-analyzer.html">Go analyzer</a>
+        <a href="/free-static-code-analyzer.html">Free static code analyzer</a>
+      </div>
+    </section>
+
+    <section class="tool-crosslinks">
+      <h2>Related reading</h2>
+      <div class="tool-crosslinks-grid">
+        <a href="/learn/cyclomatic-complexity-explained.html">Cyclomatic complexity explained</a>
+        <a href="/learn/maximum-nesting-depth-explained.html">Maximum nesting depth explained</a>
+        <a href="/learn/what-is-code-complexity.html">What is code complexity?</a>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="cta-band-inner">
+        <div>
+          <h2>Scan a repository in seconds.</h2>
+          <p>No tiers and no paywalled metrics; a small amount of advertising pays for hosting. Sign-in is optional for public repositories and required for private ones.</p>
+        </div>
+        <a href="/#analyze" class="btn-primary btn-cta-band">Analyze a repo now</a>
+      </div>
+    </section>
