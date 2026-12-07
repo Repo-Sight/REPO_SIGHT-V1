@@ -14,6 +14,7 @@ export const LANGUAGES = [
   { href: "/typescript-code-analyzer.html", label: "TypeScript" },
   { href: "/javascript-code-analyzer.html", label: "JavaScript" },
   { href: "/csharp-code-analyzer.html", label: "C#" },
+  { href: "/go-code-analyzer.html", label: "Go" },
 ];
 
 export const FOOTER_COLUMNS: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = [
@@ -35,6 +36,7 @@ export const FOOTER_COLUMNS: { title: string; links: { href: string; label: stri
       { href: "/typescript-code-analyzer.html", label: "TypeScript analyzer" },
       { href: "/javascript-code-analyzer.html", label: "JavaScript analyzer" },
       { href: "/csharp-code-analyzer.html", label: "C# analyzer" },
+      { href: "/go-code-analyzer.html", label: "Go analyzer" },
     ],
   },
   {
