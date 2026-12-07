@@ -47,15 +47,13 @@ enum class Language {
     JavaScript,
     CSharp,
     C,          // Phase 1 item 4 (V3): reuses the C++ lexer (C dialect) and parser; own rule set.
-    Go,         // Phase 5 item 12 (V3): GoLexer only so far. ".go" is deliberately NOT in
-                // kExtensionMap yet; it is added with the parser and rules, so a Go file never
-                // reaches a front-end that cannot finish the job.
+    Go,         // Phase 5 item 12 (V3): own lexer (GoLexer), parser (GoParser) and rule set (GoRules).
 };
  
 // Maps a file extension to the Language that should analyze it, or
 // nullopt if the extension isn't recognized by any front-end.
 //
-// This intentionally lives here, not in FileScanner: FileScanner's
+ // This intentionally lives here, not in FileScanner: FileScanner's
 // documented responsibility is I/O and discovery only ("it has no
 // knowledge of tokens, lines, or metrics"); language identity is exactly
 // that kind of semantic knowledge, so it's kept out of FileScanner and
@@ -76,6 +74,7 @@ enum class Language {
         {".cjs", Language::JavaScript}, {".jsx", Language::JavaScript},
         {".cs",  Language::CSharp},
         {".c",   Language::C},
+        {".go",  Language::Go},
     };
     const auto it = kExtensionMap.find(path.extension().string());
     if (it == kExtensionMap.end()) return std::nullopt;
