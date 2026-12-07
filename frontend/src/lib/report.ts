@@ -118,9 +118,9 @@ export interface HotspotFile {
 }
 
 /**
- * "git": every file ranked by complexity x churn. "complexity": no git history
- * (every repo-tarball scan), so the analyser returns the top few files by
- * cyclomatic complexity and nesting depth. Both are empty when nothing branches.
+- "git": every file ranked by complexity x churn. "complexity": no git history
+- (every repo-tarball scan), so the analyser returns the top few files by
+- cyclomatic complexity and nesting depth. Both are empty when nothing branches.
  */
 export interface HotspotReport {
   gitAvailable: boolean;
@@ -150,8 +150,8 @@ export interface ScanReport {
   engineVersion?: string;
   createdAt?: string;
   /**
-   * Present only when the scan stopped early (repo too large for the online time limit). The report then
-   * describes an even sample of `filesScanned` of the `filesTotal` source files, not the whole repo.
+- Present only when the scan stopped early (repo too large for the online time limit). The report then
+- describes an even sample of `filesScanned` of the `filesTotal` source files, not the whole repo.
    */
   partial?: PartialScan;
   schemaVersion?: number;
@@ -176,6 +176,7 @@ const LANGUAGE_LABELS: Record<string, string> = {
   typescript: "TypeScript",
   javascript: "JavaScript",
   csharp: "C#",
+  go: "Go",
 };
 
 export function languageLabel(language: string | undefined): string {
@@ -184,8 +185,8 @@ export function languageLabel(language: string | undefined): string {
 }
 
 /**
- * The analyser reports absolute server paths. Repo scans: /tmp/scan-<id>/src/<path>.
- * Single-file scans: /tmp/scan-<id>/<name>. Show only the part the user recognises.
+- The analyser reports absolute server paths. Repo scans: /tmp/scan-<id>/src/<path>.
+- Single-file scans: /tmp/scan-<id>/<name>. Show only the part the user recognises.
  */
 export function relPath(path: string | null | undefined): string {
   if (!path) return "(unknown file)";
