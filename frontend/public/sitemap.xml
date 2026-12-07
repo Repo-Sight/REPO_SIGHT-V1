@@ -157,6 +157,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://www.repo-sight.com/go-code-analyzer.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+   </url>
+  <url>
     <loc>https://www.repo-sight.com/free-static-code-analyzer.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
