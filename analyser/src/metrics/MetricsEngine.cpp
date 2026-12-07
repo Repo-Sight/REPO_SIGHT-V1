@@ -487,7 +487,7 @@ DependencyGraph MetricsEngine::buildDependencyGraph() const {
         if (fm.language == "python") {
             for (std::size_t k = 0; k < fm.includeTargets.size(); ++k) {
                 if (typeOnly(k)) continue;
-                const std::size_t j = resolvePythonImport(pathIndex, srcPath, fm.language, fm.includeTargets[k]);
+                const std::size_t j = resolvePythonImport(pathIndex, srcPath, fm.includeTargets[k]);
                 if (j != PathIndex::npos) addEdge(srcIdx, j);
             }
             continue;
