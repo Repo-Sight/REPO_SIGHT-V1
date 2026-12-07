@@ -52,7 +52,7 @@ private:
 TEST(FileScanner, ScanWithoutOutParamBehavesExactlyAsBefore) {
     TempDir dir;
     dir.write("main.cpp");
-    dir.write("app.go");
+    dir.write("app.kt");
 
     const FileScanner scanner(dir.path());
     const auto files = scanner.scan();
@@ -80,21 +80,21 @@ TEST(FileScanner, SingleFileTargetPathReturnsThatFileWhenSupported) {
 
 TEST(FileScanner, SingleFileTargetPathWithUnsupportedExtensionReturnsEmptyAndReportsUnsupported) {
     TempDir dir;
-    dir.write("data.go", "package main\n");
+    dir.write("data.kt", "package main\n");
 
-    const FileScanner scanner(dir.path() / "data.go");
+    const FileScanner scanner(dir.path() / "data.kt");
     std::vector<UnsupportedFile> unsupported;
     const auto files = scanner.scan(&unsupported);
 
     EXPECT_TRUE(files.empty());
     ASSERT_EQ(unsupported.size(), 1u);
-    EXPECT_EQ(unsupported[0].extension, ".go");
+    EXPECT_EQ(unsupported[0].extension, ".kt");
 }
 
 TEST(FileScanner, UnsupportedOutParamCollectsRejectedFilesWithExtension) {
     TempDir dir;
     dir.write("main.cpp");
-    dir.write("app.go");
+    dir.write("app.kt");
     dir.write("widget.rs");
 
     const FileScanner scanner(dir.path());
@@ -104,9 +104,9 @@ TEST(FileScanner, UnsupportedOutParamCollectsRejectedFilesWithExtension) {
     ASSERT_EQ(files.size(), 1u);
     ASSERT_EQ(unsupported.size(), 2u);
 
-    // Sorted by path, so app.go precedes widget.rs.
-    EXPECT_EQ(unsupported[0].path.filename().string(), "app.go");
-    EXPECT_EQ(unsupported[0].extension, ".go");
+    // Sorted by path, so app.kt precedes widget.rs.
+    EXPECT_EQ(unsupported[0].path.filename().string(), "app.kt");
+    EXPECT_EQ(unsupported[0].extension, ".kt");
     EXPECT_EQ(unsupported[1].path.filename().string(), "widget.rs");
     EXPECT_EQ(unsupported[1].extension, ".rs");
 }
@@ -128,7 +128,7 @@ TEST(FileScanner, ExtensionlessFilesAreExcludedFromBothResults) {
 TEST(FileScanner, NullUnsupportedOutParamIsSafeToPass) {
     TempDir dir;
     dir.write("main.cpp");
-    dir.write("app.go");
+    dir.write("app.kt");
 
     const FileScanner scanner(dir.path());
     const auto files = scanner.scan(nullptr);
@@ -155,7 +155,7 @@ TEST(FileScanner, PrunesGitVendorAndBuildDirectories) {
     TempDir dir;
     dir.write("src/main.cpp");
     dir.write(".git/objects/abcd.pack");
-    dir.write("vendor/lib.go");
+    dir.write("vendor/lib.kt");
     dir.write("build/output.js");
     dir.write("dist/bundle.js");
 
@@ -192,7 +192,7 @@ TEST(FileScanner, PrunesDotNetAndOtherToolchainBuildDirectories) {
 TEST(FileScanner, UnsupportedFilesOutsidePrunedDirsAreStillCollected) {
     TempDir dir;
     dir.write("src/main.cpp");
-    dir.write("src/app.go");            // real project file, not vendored
+    dir.write("src/app.kt");            // real project file, not vendored
     dir.write("node_modules/pkg/x.js"); // pruned, must not appear
 
     const FileScanner scanner(dir.path());
@@ -201,7 +201,7 @@ TEST(FileScanner, UnsupportedFilesOutsidePrunedDirsAreStillCollected) {
 
     ASSERT_EQ(files.size(), 1u);
     ASSERT_EQ(unsupported.size(), 1u);
-    EXPECT_EQ(unsupported[0].path.filename().string(), "app.go");
+    EXPECT_EQ(unsupported[0].path.filename().string(), "app.kt");
 }
 
 TEST(FileScanner, EmptyProjectProducesEmptyResultsNotCrash) {
