@@ -234,6 +234,7 @@ export const LEFT: DesktopItem[] = [
         { href: "/typescript-code-analyzer.html", label: "TypeScript analyzer" },
         { href: "/javascript-code-analyzer.html", label: "JavaScript analyzer" },
         { href: "/csharp-code-analyzer.html", label: "C# analyzer" },
+        { href: "/go-code-analyzer.html", label: "Go analyzer" },
       ],
     },
   },
