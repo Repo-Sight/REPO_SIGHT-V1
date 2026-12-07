@@ -30,6 +30,7 @@ import {
   GithubRateLimitError,
 } from "../api/_lib/github.js";
 import analyzeHandler from "../api/analyze.js";
+import { ENGINE_VERSION } from "../api/_lib/engineVersion.js";
 import { fetchFileSnippet } from "../api/explain-finding.js";
 import { recordUserScan } from "../api/_lib/supabase.js";
 import scanHandler, { canViewScan } from "../api/scans/[scanId].js";
@@ -641,7 +642,7 @@ test("signed-in public scan writes one compact history row with the commit from 
     assert.equal(row.scan_id, res.body.scanId);
     assert.equal(row.commit_sha, COMMIT);
     assert.equal(row.branch, "main");
-    assert.equal(row.engine_version, "3.0");
+    assert.equal(row.engine_version, ENGINE_VERSION);
     assert.equal(typeof row.health_score, "number");
     assert.ok(row.health_score >= 0 && row.health_score <= 100);
     assert.match(row.health_grade, /^[A-F]$/);
