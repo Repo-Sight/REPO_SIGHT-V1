@@ -48,6 +48,7 @@ export const VERIFY_EXTENSIONS = new Set([
   ".ts", ".tsx",
   ".js", ".mjs", ".cjs", ".jsx",
   ".cs",
+  ".go",
 ]);
 
 const FP_RE = /^[0-9a-f]{24}\.[1-9]\d{0,5}$/;
