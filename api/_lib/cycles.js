@@ -13,11 +13,12 @@
 //
 // Coverage follows the engine's graph, not this module (see docs/cycles.md): C, C++ and Java
 // includes and imports by file name; JavaScript and TypeScript relative imports; Python imports;
-// C# types a file uses from namespaces it can see. `edges` in the result says how many edges the
+// C# types a file uses from namespaces it can see; PHP `use` of a class a file declares, and
+// require/include of a literal path. `edges` in the result says how many edges the
 // scan had, so a caller can tell "no cycles" from "no graph".
 // One sentence for people: what the graph reads and what it does not.
 export const CYCLE_COVERAGE_NOTE =
-  "Dependencies are read from C, C++ and Java includes and imports, JavaScript and TypeScript relative imports, Python imports and C# type use. Packages, path aliases, require() and re-exports are not followed.";
+  "Dependencies are read from C, C++ and Java includes and imports, JavaScript and TypeScript relative imports, Python imports, C# type use and PHP use statements and require/include paths. Packages, path aliases, require() and re-exports are not followed.";
 export const MAX_CYCLES = 50;
 export const MAX_FILES_LISTED = 20;
 

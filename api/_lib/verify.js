@@ -49,6 +49,7 @@ export const VERIFY_EXTENSIONS = new Set([
   ".js", ".mjs", ".cjs", ".jsx",
   ".cs",
   ".go",
+  ".php",
 ]);
 
 const FP_RE = /^[0-9a-f]{24}\.[1-9]\d{0,5}$/;

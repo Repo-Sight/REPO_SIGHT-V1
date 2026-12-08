@@ -502,6 +502,58 @@ export const RULES = {
   "go-complex-function": r("complex-function", "medium", "high"),
   "go-unreviewed-placeholder": r("unreviewed-placeholder", "medium", "medium"),
   "go-todo-without-ticket": r("todo-no-ticket", "low", "high"),
+
+  // ---- PHP (Phase 5 item 13) ----
+  "php-sec-hardcoded-secret": r("hardcoded-secret", "critical", "medium", "Read it from an environment variable (getenv / $_ENV) or a secret manager, rotate the credential if it was real, and purge it from git history."),
+  "php-sec-secret-token": r("secret-token", "critical", "high", "Read it at runtime with getenv or a secret manager, revoke and rotate the key, and purge the old one from git history."),
+  "php-sec-command-exec": r("command-exec", "high", "medium", "Avoid the shell: use a fixed command, run proc_open with an argument array, or pass every value through escapeshellarg() and validate it against an allowlist."),
+  "php-sec-eval": r("eval", "high", "medium", "Remove eval and create_function. Use json_decode for data, or replace dynamic code with a lookup table or an explicit call."),
+  "php-sec-sql-string-concat": r("sql-concat", "high", "medium", "Use prepared statements with bound parameters (PDO::prepare and execute, mysqli bind_param, $wpdb->prepare) instead of building the SQL text."),
+  "php-sec-unserialize": {
+    family: null, tier: "high", confidence: "medium",
+    title: "Unsafe deserialization (unserialize)",
+    what: "The code calls unserialize() on data that is not a literal, with no allowed_classes restriction.",
+    why: "If an attacker can influence the string, they can instantiate any class the application has loaded and trigger its magic methods (PHP object injection), which often leads to remote code execution.",
+    fix: "Use json_decode for data you exchange. If you must unserialize, pass ['allowed_classes' => false] (or a short list of classes) and sign the data so it cannot be tampered with.",
+    caveat: "Safe when the data source is fully trusted, for example a value your own code wrote to a private cache; the analyser cannot see the source.",
+  },
+  "php-sec-file-inclusion": {
+    family: null, tier: "high", confidence: "low",
+    title: "Include path built from a variable",
+    what: "An include or require statement takes its path from a variable.",
+    why: "If an attacker can influence that value, they can make the application run any PHP file on the server (local file inclusion) or, with allow_url_include enabled, a file from another site (remote file inclusion).",
+    fix: "Include a fixed path. When the choice is dynamic, map a known key to a path from an allowlist and reject everything else.",
+    caveat: "Autoloaders and template loaders include a variable path on purpose; this is a prompt to check where the value comes from, not proof of a flaw.",
+  },
+  "php-sec-weak-hash": r("weak-hash", "medium", "low", "Use hash('sha256', ...) or better for integrity checks, and password_hash() with password_verify() for passwords."),
+  "php-sec-weak-random": r("weak-random", "medium", "low", "Use random_int() or random_bytes() for tokens, keys, nonces and anything an attacker must not guess. rand() and mt_rand() are fine for non-security work such as shuffling a playlist."),
+  "php-sec-insecure-tls": {
+    ...r("tls-disabled", "high", "high", "Turn verification back on (CURLOPT_SSL_VERIFYPEER true, CURLOPT_SSL_VERIFYHOST 2, verify_peer true, Guzzle verify true) and point it at the right CA bundle if the server uses a private CA."),
+    what: "The code switches off certificate verification for an HTTPS connection (CURLOPT_SSL_VERIFYPEER / VERIFYHOST, verify_peer, or Guzzle's verify option).",
+  },
+  "php-sec-world-writable-perm": r("world-writable-perm", "medium", "high"),
+  "php-sec-xss-echo": {
+    family: null, tier: "high", confidence: "medium",
+    title: "Request data echoed without escaping",
+    what: "An echo, print or <?= writes $_GET, $_POST, $_REQUEST or $_COOKIE into the page with no escaping or cast in the same statement.",
+    why: "An attacker can put script in the value and send the victim a link, so the script runs in the victim's browser with the site's session (cross-site scripting).",
+    fix: "Escape on output: htmlspecialchars($value, ENT_QUOTES, 'UTF-8'), or cast numbers with (int). Prefer a template engine that escapes by default.",
+    caveat: "Only the same statement is checked; a value escaped earlier into another variable is not seen.",
+  },
+  "php-empty-catch-block": r("empty-catch", "high", "high"),
+  "php-error-suppression": {
+    family: null, tier: "low", confidence: "high",
+    title: "Errors silenced with @",
+    what: "The @ operator hides every warning and notice the expression raises.",
+    why: "A real failure (a missing file, a failed query, a bad index) vanishes without a trace, so the bug shows up later and far from its cause.",
+    fix: "Check the result and handle the failure: file_exists() before reading, ?? or isset() for array keys, and the return value of the call.",
+    caveat: "A few legacy functions only report failure through a warning; wrap those in one helper and say why.",
+  },
+  "php-long-function": r("long-function", "medium", "high"),
+  "php-deep-nesting": r("deep-nesting", "medium", "high"),
+  "php-complex-function": r("complex-function", "medium", "high"),
+  "php-unreviewed-placeholder": r("unreviewed-placeholder", "medium", "medium"),
+  "php-todo-without-ticket": r("todo-no-ticket", "low", "high"),
 };
 
 const LANGUAGE_BY_PREFIX = {
@@ -513,6 +565,7 @@ const LANGUAGE_BY_PREFIX = {
   ts: "typescript",
   csharp: "csharp",
   go: "go",
+  php: "php",
 };
 
 // Resolves a ruleId to its full, display-ready catalog entry, or null for a
