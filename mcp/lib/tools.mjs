@@ -38,7 +38,7 @@ export const TOOL_DEFS = [
   {
     name: "scan",
     description:
-      "Scan a directory with the REPO-SIGHT static analyser (C, C++, Python, Java, TypeScript, JavaScript, C#, Go). Returns the code health score and grade, the highest-impact findings, each with a stable fingerprint `fp`, hotspots and dependency cycles. Runs locally; nothing is uploaded.",
+      "Scan a directory with the REPO-SIGHT static analyser (C, C++, Python, Java, TypeScript, JavaScript, C#, Go, PHP). Returns the code health score and grade, the highest-impact findings, each with a stable fingerprint `fp`, hotspots and dependency cycles. Runs locally; nothing is uploaded.",
     inputSchema: {
       type: "object",
       properties: {
