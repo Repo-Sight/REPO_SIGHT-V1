@@ -5,7 +5,7 @@ import { useAuth } from "../lib/authContext";
 import { githubProviderToken } from "../lib/supabase";
 type Mode = "repo" | "file";
 
-const FILE_ACCEPT = ".cpp,.cc,.cxx,.c,.h,.hpp,.py,.java,.ts,.tsx,.js,.jsx,.mjs,.cjs,.cs,.go";
+const FILE_ACCEPT = ".cpp,.cc,.cxx,.c,.h,.hpp,.py,.java,.ts,.tsx,.js,.jsx,.mjs,.cjs,.cs,.go,.php";
 
 const inputClass =
   "w-full rounded-md border border-line bg-white px-3 py-2.5 font-mono text-sm shadow-soft-sm placeholder:text-ink/50";
