@@ -7,6 +7,7 @@
 #include "rules/CppRules.h"
 #include "rules/CRules.h"
 #include "rules/GoRules.h"
+#include "rules/PhpRules.h"
 #include "rules/PythonRules.h"
 #include "rules/JavaRules.h"
 #include "rules/TypeScriptRules.h"
@@ -38,7 +39,8 @@ namespace cma {
         case Language::JavaScript: return checkJavaScriptRules(path, tokens, fm);
         case Language::CSharp:     return checkCSharpRules(path, tokens, fm);
         case Language::C:          return checkCRules(path, tokens, fm);
-         case Language::Go:         return checkGoRules(path, tokens, fm);
+        case Language::Go:         return checkGoRules(path, tokens, fm);
+        case Language::Php:        return checkPhpRules(path, tokens, fm);
     }
     return {};
 }
