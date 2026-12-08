@@ -177,6 +177,7 @@ const LANGUAGE_LABELS: Record<string, string> = {
   javascript: "JavaScript",
   csharp: "C#",
   go: "Go",
+  php: "PHP",
 };
 
 export function languageLabel(language: string | undefined): string {

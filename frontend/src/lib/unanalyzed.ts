@@ -1,7 +1,7 @@
 // Groups the engine's "unanalyzedLanguages" list for display. Pure data, no React.
 //
 // The engine reports every extension it has no analyzer for. That includes real source
-// languages (Go, Rust, ...) but also markup, data, text and image files. Only the first
+// languages (Rust, Ruby, Kotlin, ...) but also markup, data, text and image files. Only the first
 // kind says something about what the grade does not cover, so the two are shown apart.
 
 import type { UnanalyzedLanguage } from "./report";
