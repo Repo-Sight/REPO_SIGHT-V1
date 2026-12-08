@@ -19,7 +19,8 @@ const std::unordered_set<std::string> kSupportedExtensions = {
     ".ts", ".tsx",
     ".js", ".mjs", ".cjs", ".jsx",
     ".cs",
-    ".go"
+    ".go",
+    ".php"
 };
 
 // Directories that never contain source code worth analyzing: vendored
