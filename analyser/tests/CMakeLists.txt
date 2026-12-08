@@ -21,6 +21,9 @@ add_executable(cma_tests
     unit/test_go_lexer.cpp
     unit/test_go_parser.cpp
     unit/test_go_rules.cpp
+    unit/test_php_lexer.cpp
+    unit/test_php_parser.cpp
+    unit/test_php_rules.cpp
     unit/test_report_generator.cpp
     unit/test_dependency_graph.cpp
     unit/test_import_resolution.cpp
