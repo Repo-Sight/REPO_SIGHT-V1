@@ -369,4 +369,56 @@ std::vector<std::pair<std::size_t, std::size_t>> resolveCSharpEdges(const std::v
     return edges;
 }
 
+// ---- PHP ---------------------------------------------------------------------------------------------
+
+namespace {
+
+std::string lowerAscii(std::string s) {
+    for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+// A namespace name has backslashes and no '.' or '/'; an included file has one of them.
+bool isPhpPathTarget(const std::string& t) {
+    return t.find('/') != std::string::npos || t.find('.') != std::string::npos;
+}
+
+} // namespace
+
+std::vector<std::pair<std::size_t, std::size_t>> resolvePhpEdges(const PathIndex& index, const std::vector<PhpFile>& files) {
+    std::vector<std::pair<std::size_t, std::size_t>> edges;
+    if (files.empty()) return edges;
+
+    // lower-cased fully qualified type name -> positions in `files` of the files that declare it
+    std::unordered_map<std::string, std::vector<std::uint32_t>> declarers;
+    for (std::size_t k = 0; k < files.size(); ++k) {
+        const FileMetrics& fm = *files[k].metrics;
+        if (fm.namespaces.size() > 1) continue;
+        const std::string ns = fm.namespaces.empty() ? std::string() : fm.namespaces.front();
+        for (const auto& c : fm.classes) {
+            if (c.kind == ClassInfo::Kind::NAMESPACE) continue;
+            auto& list = declarers[lowerAscii(ns.empty() ? c.name : ns + "\\" + c.name)];
+            if (list.empty() || list.back() != static_cast<std::uint32_t>(k)) list.push_back(static_cast<std::uint32_t>(k));
+        }
+    }
+
+    for (std::size_t a = 0; a < files.size(); ++a) {
+        const FileMetrics& fa = *files[a].metrics;
+        const std::size_t from = files[a].graphIndex;
+        for (const auto& target : fa.includeTargets) {
+            if (isPhpPathTarget(target)) {
+                const std::size_t j = resolveCInclude(index, index.pathAt(from), target);
+                if (j != kNone && j != from) edges.emplace_back(from, j);
+                continue;
+            }
+            const auto it = declarers.find(lowerAscii(target));
+            if (it == declarers.end() || it->second.size() != 1) continue;
+            const std::size_t b = it->second.front();
+            if (b == a) continue;
+            edges.emplace_back(from, files[b].graphIndex);
+        }
+    }
+    return edges;
+}
+
 } // namespace cma

@@ -466,6 +466,7 @@ DependencyGraph MetricsEngine::buildDependencyGraph() const {
     for (const auto& f : graph.files) graphPaths.push_back(f.path);
     const PathIndex pathIndex(graphPaths);
     std::vector<CSharpFile> csharpFiles;
+    std::vector<PhpFile> phpFiles;
 
     for (const auto& [srcPath, fm] : m_files) {
         const auto srcIdxIt = indexByPath.find(srcPath);
@@ -496,6 +497,10 @@ DependencyGraph MetricsEngine::buildDependencyGraph() const {
             csharpFiles.push_back(CSharpFile{srcIdx, &fm});
             continue;
         }
+        if (fm.language == "php") {
+            phpFiles.push_back(PhpFile{srcIdx, &fm});
+            continue;
+        }
         if (fm.language == "c" || fm.language == "cpp") {
             for (const auto& target : fm.includeTargets) {
                 const std::size_t j = resolveCInclude(pathIndex, srcPath, target);
@@ -514,6 +519,7 @@ DependencyGraph MetricsEngine::buildDependencyGraph() const {
     }
 
     for (const auto& [from, to] : resolveCSharpEdges(csharpFiles)) addEdge(from, to);
+    for (const auto& [from, to] : resolvePhpEdges(pathIndex, phpFiles)) addEdge(from, to);
  
     for (std::size_t i = 0; i < graph.files.size(); ++i) {
         graph.files[i].dependsOn.assign(dependsOnSets[i].begin(), dependsOnSets[i].end());
