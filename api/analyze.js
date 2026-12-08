@@ -156,7 +156,7 @@ async function runPipeline({
         status: 400,
         body: {
           error:
-            "No supported source files (C, C++, Python, Java, TypeScript, JavaScript, or C#) found in this repository.",
+            "No supported source files (C, C++, Python, Java, TypeScript, JavaScript, C#, Go, or PHP) found in this repository.",
         },
       };
     }

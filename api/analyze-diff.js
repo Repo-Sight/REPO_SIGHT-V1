@@ -75,6 +75,7 @@ const SUPPORTED_EXTENSIONS = new Set([
   ".js", ".mjs", ".cjs", ".jsx",
   ".cs",
   ".go",
+  ".php",
 ]);
 
 class PipelineTimeoutError extends Error {}

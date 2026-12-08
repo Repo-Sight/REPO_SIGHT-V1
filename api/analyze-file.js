@@ -54,11 +54,12 @@ const SUPPORTED_EXTENSIONS = new Set([
   ".js", ".mjs", ".cjs", ".jsx",
   ".cs",
   ".go",
+  ".php",
 ]);
 
 const SUPPORTED_LANGUAGES_MESSAGE =
   "Supported: C (.c), C++ (.cpp/.cc/.cxx/.c++/.h/.hpp/.hxx/.h++), Python (.py), " +
-  "Java (.java), TypeScript (.ts/.tsx), JavaScript (.js/.mjs/.cjs/.jsx), C# (.cs), Go (.go).";
+  "Java (.java), TypeScript (.ts/.tsx), JavaScript (.js/.mjs/.cjs/.jsx), C# (.cs), Go (.go), PHP (.php).";
 
 class PipelineTimeoutError extends Error {}
 
