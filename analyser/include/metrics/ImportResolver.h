@@ -94,4 +94,23 @@ struct CSharpFile {
 // -> (from, to) pairs of graph indices, unsorted, duplicates possible.
 [[nodiscard]] std::vector<std::pair<std::size_t, std::size_t>> resolveCSharpEdges(const std::vector<CSharpFile>& files);
 
+// PHP. Two kinds of target, told apart by their shape:
+//   a class name  `use App\Models\User;` is the fully qualified name of a class, interface, trait or
+//                 enum. It is matched, ignoring case as PHP does, against the namespace and the type
+//                 names each file declares, not against folders: PSR-4 maps a namespace prefix to any
+//                 folder, so the path says nothing reliable. A name declared by two files is
+//                 ambiguous and draws no edge, and so does a file with several namespaces (the parser
+//                 does not record which type sits in which). `use function` and `use const` name no
+//                 type and match nothing.
+//   a path        `require __DIR__ . '/lib/db.php'` is resolved like a C include (resolveCInclude):
+//                 against the including file's folder, then as the tail of a path in the scan.
+// Classes in the same namespace need no `use`, so they are not seen; neither are inline qualified
+// names (`new \App\Foo()`) and autoloading by convention. A missing edge is the safe error.
+struct PhpFile {
+    std::size_t         graphIndex; // the file's index in the graph
+    const FileMetrics*  metrics;
+};
+[[nodiscard]] std::vector<std::pair<std::size_t, std::size_t>> resolvePhpEdges(const PathIndex& index,
+                                                                                 const std::vector<PhpFile>& files);
+
 } // namespace cma
