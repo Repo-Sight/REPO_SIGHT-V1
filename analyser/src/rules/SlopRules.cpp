@@ -27,6 +27,7 @@ SlopIds idsFor(Language lang) {
         case Language::CSharp:     return {"csharp-complex-function", "csharp-unreviewed-placeholder"};
         case Language::C:          return {"c-complex-function",      "c-unreviewed-placeholder"};
         case Language::Go:         return {"go-complex-function",     "go-unreviewed-placeholder"};
+        case Language::Php:        return {"php-complex-function",    "php-unreviewed-placeholder"};
     }
     return {nullptr, nullptr};
 }
@@ -70,6 +71,14 @@ int decisionPoints(Language lang, const std::vector<Token>& tk, std::size_t i,
             return (v == "if" || v == "elif" || v == "for" || v == "while" ||
                     v == "and" || v == "or" || v == "except") ? 1 : 0;
         }
+        if (lang == Language::Php) {
+            // A `do` adds nothing: the `while` that closes a do-while is the loop. `and` / `or` /
+            // `xor` are the low-precedence spellings of && and ||. The arms of a match are not
+            // counted, only the match.
+            return (v == "for" || v == "foreach" || v == "while" || v == "if" || v == "elseif" ||
+                    v == "switch" || v == "case" || v == "catch" || v == "match" ||
+                    v == "and" || v == "or" || v == "xor") ? 1 : 0;
+        }
         if (v == "for" || v == "while" || v == "do" || v == "if" || v == "switch" ||
             v == "case" || v == "catch") {
             return 1;
@@ -88,6 +97,12 @@ int decisionPoints(Language lang, const std::vector<Token>& tk, std::size_t i,
 
     if (t.value != "?") return 0;
     if (lang == Language::Go) return 0;  // Go has no ternary or nullish operator
+    if (lang == Language::Php) {
+        // Every operator '?' is a ternary (`?:` included) or the first half of '??'. The
+        // nullable-type '?' (`?int`) and '?->' come out of PhpLexer as other tokens.
+        if (hasNext && isOp(tk[i + 1], "?")) consumed = 1;
+        return 1;
+    }
 
     // Java / C++: every '?' is a ternary.
     if (lang == Language::Java || lang == Language::Cpp || lang == Language::C) return 1;

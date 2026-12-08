@@ -21,6 +21,7 @@ const char* idFor(Language lang) {
         case Language::CSharp:     return "csharp-sec-secret-token";
         case Language::C:          return "c-sec-secret-token";
         case Language::Go:         return "go-sec-secret-token";
+        case Language::Php:        return "php-sec-secret-token";
     }
     return nullptr;
 }
