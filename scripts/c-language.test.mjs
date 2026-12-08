@@ -47,9 +47,9 @@ test("catalog: 19 C rules, all resolvable, 10 of them security, prefixed c- and 
     assert.ok(["high", "medium", "low"].includes(r.confidence));
   }
   assert.equal(getRule("cpp-sec-system-call").language, "cpp", "the c- prefix does not capture cpp-");
-  // Whole-catalog totals: 117 with C, 133 with the 16 Go rules (Phase 5 item 12), 55 and 64 security.
-  assert.equal(listRules().length, 133);
-  assert.equal(listRules().filter((r) => r.category === "security").length, 64);
+  // Whole-catalog totals: 117 with C, 133 with the 16 Go rules (Phase 5 item 12), 152 with the 19 PHP rules (item 13); 55, 64 and 76 security.
+  assert.equal(listRules().length, 152);
+  assert.equal(listRules().filter((r) => r.category === "security").length, 76);
 });
 
 // ------------------------------------------------------------------------- the committed binary
