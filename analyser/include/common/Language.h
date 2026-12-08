@@ -48,6 +48,7 @@ enum class Language {
     CSharp,
     C,          // Phase 1 item 4 (V3): reuses the C++ lexer (C dialect) and parser; own rule set.
     Go,         // Phase 5 item 12 (V3): own lexer (GoLexer), parser (GoParser) and rule set (GoRules).
+    Php,        // Phase 5 item 13 (V3): own lexer (PhpLexer), parser (PhpParser) and rule set (PhpRules).
 };
  
 // Maps a file extension to the Language that should analyze it, or
@@ -75,6 +76,7 @@ enum class Language {
         {".cs",  Language::CSharp},
         {".c",   Language::C},
         {".go",  Language::Go},
+        {".php", Language::Php},
     };
     const auto it = kExtensionMap.find(path.extension().string());
     if (it == kExtensionMap.end()) return std::nullopt;
@@ -120,6 +122,7 @@ enum class Language {
      case Language::CSharp:     return "csharp";
      case Language::C:          return "c";
      case Language::Go:         return "go";
+     case Language::Php:        return "php";
    }
     return "unknown";
 }

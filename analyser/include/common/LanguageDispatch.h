@@ -5,6 +5,8 @@
 #include "lexer/CSharpLexer.h"
 #include "lexer/GoLexer.h"
 #include "parser/GoParser.h"
+#include "lexer/PhpLexer.h"
+#include "parser/PhpParser.h"
 #include "lexer/JavaLexer.h"
 #include "lexer/JavaScriptLexer.h"
 #include "lexer/PythonLexer.h"
@@ -66,6 +68,10 @@ namespace cma {
             GoLexer lexer(source);
             return lexer.tokenize();
         }
+        case Language::Php: {
+            PhpLexer lexer(source);
+            return lexer.tokenize();
+        }
     }
     return {}; // unreachable while every Language enumerator has a case
                // above; kept so a future enumerator added without a
@@ -110,6 +116,10 @@ namespace cma {
         }
       case Language::Go: {
             GoParser parser(tokens, totalLines);
+            return parser.analyze();
+        }
+        case Language::Php: {
+            PhpParser parser(tokens, totalLines);
             return parser.analyze();
         }
     }
