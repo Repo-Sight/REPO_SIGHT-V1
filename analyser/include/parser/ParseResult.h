@@ -48,10 +48,11 @@ struct FileMetrics {
     // dependency graph draws no edge for it. Empty for the other languages (no import is type-only).
     std::vector<bool> includeTypeOnly;
 
-    // C# only, used to resolve `using` directives to files (MetricsEngine::buildDependencyGraph).
+    // C# and PHP, used to resolve `using` / `use` directives to files (MetricsEngine::buildDependencyGraph).
     // Parser-internal: not part of the JSON schema. Empty for every other language.
-    //   namespaces      full dotted name of each namespace declared in the file ("Acme.Models")
-    //   typeRefHashes   sorted, unique hashName() of the PascalCase identifiers the file mentions
+    //   namespaces      full name of each namespace declared in the file: dotted for C# ("Acme.Models"),
+    //                   backslashed for PHP ("Acme\\Models")
+    //   typeRefHashes   C# only: sorted, unique hashName() of the PascalCase identifiers the file mentions
     //                   as types (not after '.', not followed by '(' unless `new X(`)
     std::vector<std::string>   namespaces;
     std::vector<std::uint64_t> typeRefHashes;
