@@ -9,6 +9,7 @@
 #include "lexer/PythonLexer.h"
 #include "lexer/TypeScriptLexer.h"
 #include "metrics/DependencyGraph.h"
+#include "metrics/ImportResolver.h"
 #include "metrics/MetricsEngine.h"
 #include "parser/CSharpParser.h"
 #include "parser/CppParser.h"
@@ -462,4 +463,124 @@ TEST(ImportEdgesOtherLanguages, ACppFileStillUsesSuffixMatching) {
     u.language = "cpp";
     const auto g = graphOf({{"src/a.cpp", a}, {"include/util.h", u}});
     EXPECT_EQ(deps(g, "src/a.cpp"), V{"include/util.h"});
+}
+
+// ---- PHP ----------------------------------------------------------------------------------------------
+
+namespace {
+
+struct PhpSrc {
+    std::string path;
+    std::vector<std::string> namespaces;
+    std::vector<std::string> types;
+    std::vector<std::string> targets;
+};
+
+std::vector<std::pair<std::size_t, std::size_t>> phpEdges(const std::vector<PhpSrc>& srcs) {
+    std::vector<std::string> paths;
+    std::vector<FileMetrics> metrics(srcs.size());
+    std::vector<PhpFile> files;
+    for (std::size_t i = 0; i < srcs.size(); ++i) {
+        paths.push_back(srcs[i].path);
+        metrics[i].language = "php";
+        metrics[i].namespaces = srcs[i].namespaces;
+        for (const auto& t : srcs[i].types) {
+            ClassInfo c;
+            c.name = t;
+            c.kind = ClassInfo::Kind::CLASS;
+            metrics[i].classes.push_back(c);
+        }
+        metrics[i].includeTargets = srcs[i].targets;
+        files.push_back(PhpFile{i, &metrics[i]});
+    }
+    PathIndex index(paths);
+    auto edges = resolvePhpEdges(index, files);
+    std::sort(edges.begin(), edges.end());
+    edges.erase(std::unique(edges.begin(), edges.end()), edges.end());
+    return edges;
+}
+
+using Edges = std::vector<std::pair<std::size_t, std::size_t>>;
+
+} // namespace
+
+TEST(ImportEdgesPhp, UseResolvesByDeclaredNamespaceNotByFolder) {
+    // PSR-4 maps "App\" to src/, so the folder says nothing; the declared namespace does.
+    const auto edges = phpEdges({
+        {"src/Http/Controller.php", {"App\\Http"}, {"Controller"}, {"App\\Models\\User"}},
+        {"src/Models/User.php", {"App\\Models"}, {"User"}, {}},
+    });
+    EXPECT_EQ(edges, (Edges{{0, 1}}));
+}
+
+TEST(ImportEdgesPhp, NamesMatchIgnoringCase) {
+    const auto edges = phpEdges({
+        {"a.php", {"App"}, {"A"}, {"app\\b"}},
+        {"b.php", {"App"}, {"B"}, {}},
+    });
+    EXPECT_EQ(edges, (Edges{{0, 1}}));
+}
+
+TEST(ImportEdgesPhp, GlobalNamespaceTypesMatchBareNames) {
+    const auto edges = phpEdges({
+        {"a.php", {}, {"A"}, {"Helper"}},
+        {"helper.php", {}, {"Helper"}, {}},
+    });
+    EXPECT_EQ(edges, (Edges{{0, 1}}));
+}
+
+TEST(ImportEdgesPhp, ANameDeclaredTwiceDrawsNoEdge) {
+    const auto edges = phpEdges({
+        {"a.php", {"App"}, {"A"}, {"App\\User"}},
+        {"x/User.php", {"App"}, {"User"}, {}},
+        {"y/User.php", {"App"}, {"User"}, {}},
+    });
+    EXPECT_TRUE(edges.empty());
+}
+
+TEST(ImportEdgesPhp, FilesWithSeveralNamespacesAreNotMatched) {
+    const auto edges = phpEdges({
+        {"a.php", {"App"}, {"A"}, {"One\\Thing", "Two\\Thing"}},
+        {"multi.php", {"One", "Two"}, {"Thing"}, {}},
+    });
+    EXPECT_TRUE(edges.empty());
+}
+
+TEST(ImportEdgesPhp, FunctionAndConstImportsAndUnknownNamesDrawNoEdge) {
+    const auto edges = phpEdges({
+        {"a.php", {"App"}, {"A"}, {"App\\helpers\\fmt", "App\\LIMIT", "Vendor\\Lib\\Thing", "DateTime"}},
+        {"b.php", {"App"}, {"B"}, {}},
+    });
+    EXPECT_TRUE(edges.empty());
+}
+
+TEST(ImportEdgesPhp, SelfImportDrawsNoEdge) {
+    const auto edges = phpEdges({{"a.php", {"App"}, {"A"}, {"App\\A"}}});
+    EXPECT_TRUE(edges.empty());
+}
+
+TEST(ImportEdgesPhp, IncludedPathsResolveLikeCIncludes) {
+    const auto edges = phpEdges({
+        {"public/index.php", {}, {}, {"../lib/db.php", "config.php"}},
+        {"lib/db.php", {}, {}, {}},
+        {"public/config.php", {}, {}, {}},
+    });
+    EXPECT_EQ(edges, (Edges{{0, 1}, {0, 2}}));
+}
+
+TEST(ImportEdgesPhp, AmbiguousIncludedPathDrawsNoEdge) {
+    const auto edges = phpEdges({
+        {"index.php", {}, {}, {"db.php"}},
+        {"a/db.php", {}, {}, {}},
+        {"b/db.php", {}, {}, {}},
+    });
+    EXPECT_TRUE(edges.empty());
+}
+
+TEST(ImportEdgesPhp, MutualUsesGiveTwoEdges) {
+    const auto edges = phpEdges({
+        {"a.php", {"App"}, {"A"}, {"App\\B"}},
+        {"b.php", {"App"}, {"B"}, {"App\\A"}},
+    });
+    EXPECT_EQ(edges, (Edges{{0, 1}, {1, 0}}));
 }
