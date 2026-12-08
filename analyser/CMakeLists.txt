@@ -22,6 +22,7 @@ add_library(cma_lexer STATIC
     src/lexer/JavaScriptLexer.cpp
     src/lexer/CSharpLexer.cpp
     src/lexer/GoLexer.cpp
+    src/lexer/PhpLexer.cpp
 )
 target_include_directories(cma_lexer PUBLIC ${INCLUDE_DIR})
 
@@ -43,6 +44,7 @@ add_library(cma_parser STATIC
     src/parser/JavaScriptParser.cpp
     src/parser/CSharpParser.cpp
     src/parser/GoParser.cpp
+    src/parser/PhpParser.cpp
 )
 target_include_directories(cma_parser PUBLIC ${INCLUDE_DIR})
 target_link_libraries(cma_parser PUBLIC cma_lexer)
@@ -58,6 +60,7 @@ add_library(cma_rules STATIC
     src/rules/CppRules.cpp
     src/rules/CRules.cpp
     src/rules/GoRules.cpp
+    src/rules/PhpRules.cpp
     src/rules/PythonRules.cpp
     src/rules/JavaRules.cpp
     src/rules/TypeScriptRules.cpp
