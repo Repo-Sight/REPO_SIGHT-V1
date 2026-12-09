@@ -8,14 +8,14 @@
 
     <section class="features">
       <h2>What REPO-SIGHT checks in your PHP code</h2>
-      <p class="section-sub">19 rules, tuned for PHP &mdash; 12 of them security-specific. Every <code>.php</code> file in the repo is analyzed.</p>
+      <p class="section-sub">19 rules, tuned for PHP &mdash; 12 of them security-specific. Every <code>.php</code> file is analyzed, except folders such as <code>vendor/</code>.</p>
       <div class="features-grid">
         <div class="feature-card">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>
           </div>
           <h3>Complexity &amp; structure</h3>
-          <p>Cyclomatic complexity (<code>php-complex-function</code> flags functions past 10), max nesting depth (<code>php-deep-nesting</code> flags files past 6 levels), and functions over 100 lines &mdash; the same thresholds used in the health score. Methods are named <code>Class::method</code>, so two <code>save()</code> methods stay apart.</p>
+          <p>Cyclomatic complexity (<code>php-complex-function</code> flags functions past 10), max nesting depth (<code>php-deep-nesting</code> flags files past 6 levels), and functions over 100 lines (<code>php-long-function</code>). Methods are named <code>Class::method</code>, so two <code>save()</code> methods stay apart.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon">
@@ -29,21 +29,21 @@
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-2-2M16 6l2-2M12 7v2M9 9h6a3 3 0 013 3v3a6 6 0 01-12 0v-3a3 3 0 013-3z"/></svg>
           </div>
           <h3>Injection</h3>
-          <p><code>php-sec-command-exec</code> flags <code>exec</code>, <code>shell_exec</code>, <code>system</code> and backtick commands built from a variable, <code>php-sec-eval</code> flags <code>eval()</code> and <code>create_function()</code>, and <code>php-sec-sql-string-concat</code> flags SQL joined to a variable or interpolated into a string.</p>
+          <p><code>php-sec-command-exec</code> flags <code>exec</code>, <code>shell_exec</code>, <code>system</code>, <code>passthru</code>, <code>popen</code> and backtick commands built from a variable, <code>php-sec-eval</code> flags <code>eval()</code> and <code>create_function()</code>, and <code>php-sec-sql-string-concat</code> flags SQL joined to a variable or interpolated into a string when it is passed to a query call such as <code>mysqli_query</code> or <code>-&gt;query</code>.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon feature-icon-accent">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-2-2M16 6l2-2M12 7v2M9 9h6a3 3 0 013 3v3a6 6 0 01-12 0v-3a3 3 0 013-3z"/></svg>
           </div>
           <h3>Request data &amp; files</h3>
-          <p><code>php-sec-xss-echo</code> flags <code>echo $_GET[...]</code> with no escaping, <code>php-sec-file-inclusion</code> flags <code>include</code>/<code>require</code> with a variable path, and <code>php-sec-unserialize</code> flags <code>unserialize()</code> on data that is not a literal.</p>
+          <p><code>php-sec-xss-echo</code> flags <code>echo</code> or <code>print</code> of <code>$_GET</code>, <code>$_POST</code>, <code>$_REQUEST</code> or <code>$_COOKIE</code> with no escaping, <code>php-sec-file-inclusion</code> flags <code>include</code>/<code>require</code> with a variable path, and <code>php-sec-unserialize</code> flags <code>unserialize()</code> on data that is not a literal.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon feature-icon-accent">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-2-2M16 6l2-2M12 7v2M9 9h6a3 3 0 013 3v3a6 6 0 01-12 0v-3a3 3 0 013-3z"/></svg>
           </div>
           <h3>Weak crypto, TLS &amp; secrets</h3>
-          <p><code>md5()</code> and <code>sha1()</code>, <code>rand()</code>/<code>mt_rand()</code> where a secure source matters, <code>CURLOPT_SSL_VERIFYPEER</code> set to <code>false</code>, world-writable <code>chmod</code>/<code>mkdir</code> modes, hardcoded passwords and API keys, and provider tokens round out 12 security checks in total.</p>
+          <p><code>md5()</code> and <code>sha1()</code>, <code>rand()</code>/<code>mt_rand()</code> and similar calls in files that never use <code>random_int()</code> or <code>random_bytes()</code>, TLS checks switched off (<code>CURLOPT_SSL_VERIFYPEER</code>, <code>CURLOPT_SSL_VERIFYHOST</code>, <code>verify_peer</code>, Guzzle <code>verify</code>), world-writable <code>chmod</code>/<code>mkdir</code> modes, hardcoded passwords and API keys, and provider tokens round out 12 security checks in total.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon feature-icon-accent">
@@ -73,7 +73,7 @@
       </details>
       <details class="faq-item">
         <summary>Which PHP files does it analyze?</summary>
-        <p>Every <code>.php</code> file in the repository: functions, methods (including interface, trait and enum bodies), closures, and files that mix HTML with <code>&lt;?php ... ?&gt;</code> or <code>&lt;?=</code> tags. A <code>vendor</code> folder is skipped, as in every language.</p>
+        <p>Every <code>.php</code> file in the repository: functions, class, trait and enum methods, closures, and files that mix HTML with <code>&lt;?php ... ?&gt;</code> or <code>&lt;?=</code> tags. A <code>vendor</code> folder is skipped, as in every language.</p>
       </details>
       <details class="faq-item">
         <summary>How is this different from PHPStan, Psalm or PHP_CodeSniffer?</summary>
