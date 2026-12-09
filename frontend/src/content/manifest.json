@@ -81,10 +81,10 @@
     "file": "cpp-code-analyzer.html",
     "kind": "tool",
     "title": "C++ Code Analyzer — Free Static Analysis | REPO-SIGHT",
-    "description": "Paste a public GitHub URL and get real static analysis for your C++ code: cyclomatic complexity, nesting depth, RAII patterns, and 15 rules built for C++. Free.",
+    "description": "Paste a public GitHub URL and get real static analysis for your C++ code: cyclomatic complexity, nesting depth, RAII patterns, and 16 rules built for C++. Free.",
     "canonical": "https://www.repo-sight.com/cpp-code-analyzer.html",
     "ogTitle": "C++ Code Analyzer — Free Static Analysis | REPO-SIGHT",
-    "ogDescription": "Paste a public GitHub URL and get real static analysis for your C++ code: cyclomatic complexity, nesting depth, RAII patterns, and 15 rules built for C++. Free.",
+    "ogDescription": "Paste a public GitHub URL and get real static analysis for your C++ code: cyclomatic complexity, nesting depth, RAII patterns, and 16 rules built for C++. Free.",
     "robots": "index, follow"
   },
   {
@@ -114,10 +114,10 @@
     "file": "java-code-analyzer.html",
     "kind": "tool",
     "title": "Java Code Analyzer — Free Static Analysis | REPO-SIGHT",
-    "description": "Paste a public GitHub URL and get real static analysis for your Java code: empty catch blocks, raw types, SQL string concatenation, and 15 rules built for Java. Free.",
+    "description": "Paste a public GitHub URL and get real static analysis for your Java code: empty catch blocks, raw types, SQL string concatenation, and 16 rules built for Java. Free.",
     "canonical": "https://www.repo-sight.com/java-code-analyzer.html",
     "ogTitle": "Java Code Analyzer — Free Static Analysis | REPO-SIGHT",
-    "ogDescription": "Paste a public GitHub URL and get real static analysis for your Java code: empty catch blocks, raw types, SQL string concatenation, and 15 rules built for Java. Free.",
+    "ogDescription": "Paste a public GitHub URL and get real static analysis for your Java code: empty catch blocks, raw types, SQL string concatenation, and 16 rules built for Java. Free.",
     "robots": "index, follow"
   },
   {
@@ -125,10 +125,10 @@
     "file": "javascript-code-analyzer.html",
     "kind": "tool",
     "title": "JavaScript Code Analyzer — Free Static Analysis | REPO-SIGHT",
-    "description": "Paste a public GitHub URL and get real static analysis for your JavaScript code: loose equality, unsafe eval/innerHTML, disabled TLS, and 15 rules built for JavaScript. Free.",
+    "description": "Paste a public GitHub URL and get real static analysis for your JavaScript code: loose equality, unsafe eval/innerHTML, disabled TLS, and 16 rules built for JavaScript. Free.",
     "canonical": "https://www.repo-sight.com/javascript-code-analyzer.html",
     "ogTitle": "JavaScript Code Analyzer — Free Static Analysis | REPO-SIGHT",
-    "ogDescription": "Paste a public GitHub URL and get real static analysis for your JavaScript code: loose equality, unsafe eval/innerHTML, disabled TLS, and 15 rules built for JavaScript. Free.",
+    "ogDescription": "Paste a public GitHub URL and get real static analysis for your JavaScript code: loose equality, unsafe eval/innerHTML, disabled TLS, and 16 rules built for JavaScript. Free.",
     "robots": "index, follow"
   },
   {
@@ -345,10 +345,10 @@
     "file": "typescript-code-analyzer.html",
     "kind": "tool",
     "title": "TypeScript Code Analyzer — Free Static Analysis | REPO-SIGHT",
-    "description": "Paste a public GitHub URL and get real static analysis for your TypeScript code: explicit any, loose equality, unsafe innerHTML, and 16 rules built for TypeScript. Free.",
+    "description": "Paste a public GitHub URL and get real static analysis for your TypeScript code: explicit any, loose equality, unsafe innerHTML, and 17 rules built for TypeScript. Free.",
     "canonical": "https://www.repo-sight.com/typescript-code-analyzer.html",
     "ogTitle": "TypeScript Code Analyzer — Free Static Analysis | REPO-SIGHT",
-    "ogDescription": "Paste a public GitHub URL and get real static analysis for your TypeScript code: explicit any, loose equality, unsafe innerHTML, and 16 rules built for TypeScript. Free.",
+    "ogDescription": "Paste a public GitHub URL and get real static analysis for your TypeScript code: explicit any, loose equality, unsafe innerHTML, and 17 rules built for TypeScript. Free.",
     "robots": "index, follow"
   },
   {
@@ -356,10 +356,10 @@
     "file": "csharp-code-analyzer.html",
     "kind": "tool",
     "title": "C# Code Analyzer — Free Static Analysis | REPO-SIGHT",
-    "description": "Paste a public GitHub URL and get real static analysis for your C# code: async void, empty catch blocks, SQL string concatenation, and 15 rules built for C#. Free.",
+    "description": "Paste a public GitHub URL and get real static analysis for your C# code: async void, empty catch blocks, SQL string concatenation, and 16 rules built for C#. Free.",
     "canonical": "https://www.repo-sight.com/csharp-code-analyzer.html",
     "ogTitle": "C# Code Analyzer — Free Static Analysis | REPO-SIGHT",
-    "ogDescription": "Paste a public GitHub URL and get real static analysis for your C# code: async void, empty catch blocks, SQL string concatenation, and 15 rules built for C#. Free.",
+    "ogDescription": "Paste a public GitHub URL and get real static analysis for your C# code: async void, empty catch blocks, SQL string concatenation, and 16 rules built for C#. Free.",
     "robots": "index, follow"
   },
   {
