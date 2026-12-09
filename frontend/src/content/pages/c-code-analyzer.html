@@ -8,14 +8,14 @@
 
     <section class="features">
       <h2>What REPO-SIGHT checks in your C code</h2>
-      <p class="section-sub">19 rules, tuned for C &mdash; 10 of them security-specific. Every <code>.c</code> file in the repo is analyzed.</p>
+      <p class="section-sub">19 rules, tuned for C &mdash; 10 of them security-specific. Every <code>.c</code> file is analyzed, except build and dependency folders such as <code>vendor/</code> and <code>build/</code>.</p>
       <div class="features-grid">
         <div class="feature-card">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>
           </div>
           <h3>Complexity &amp; structure</h3>
-          <p>Cyclomatic complexity, max nesting depth (<code>c-deep-nesting</code> flags files past 6 levels), <code>c-long-function</code> for functions over 100 lines, and <code>c-complex-function</code> for functions past complexity 10 &mdash; the same thresholds used in the health score.</p>
+          <p>Cyclomatic complexity, max nesting depth (<code>c-deep-nesting</code> flags files past 6 levels), <code>c-long-function</code> for functions over 100 lines, and <code>c-complex-function</code> for functions past complexity 10.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon feature-icon-accent">
@@ -43,7 +43,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-2-2M16 6l2-2M12 7v2M9 9h6a3 3 0 013 3v3a6 6 0 01-12 0v-3a3 3 0 013-3z"/></svg>
           </div>
           <h3>Macros, temp files, crypto &amp; secrets</h3>
-          <p><code>c-macro-multi-statement</code> flags function-like macros with several statements and no <code>do { } while (0)</code> wrapper; <code>c-sec-insecure-temp-file</code> flags <code>tmpnam</code>, <code>tempnam</code> and <code>mktemp</code>; weak <code>rand</code>/MD5/SHA1 use and hardcoded credentials round out 10 security checks in total.</p>
+          <p><code>c-macro-multi-statement</code> flags function-like macros with several statements and no <code>do { } while (0)</code> wrapper; <code>c-sec-insecure-temp-file</code> flags <code>tmpnam</code>, <code>tempnam</code> and <code>mktemp</code>; weak <code>rand</code>/MD5/SHA1 use hardcoded credentials, and known API-key formats round out 10 security checks in total.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon">
@@ -69,7 +69,7 @@ printf(name);</code></pre>
       <h2>Frequently asked questions</h2>
       <details class="faq-item">
         <summary>Which C files does it analyze?</summary>
-        <p>Every <code>.c</code> file in the repository. Header files (<code>.h</code>) count as C when the repo has <code>.c</code> files and no C++ source files; in a repo that mixes C and C++, <code>.h</code> files are analyzed as C++.</p>
+        <p>Every <code>.c</code> file in the repository, except build and dependency folders such as <code>vendor/</code> and <code>build/</code>. Header files (<code>.h</code>) count as C when the repo has <code>.c</code> files and no C++ source files; in a repo that mixes C and C++, <code>.h</code> files are analyzed as C++.</p>
       </details>
       <details class="faq-item">
         <summary>Does it understand the preprocessor and macros?</summary>

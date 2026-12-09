@@ -1,6 +1,6 @@
 <section class="tool-hero">
       <h1>Java Code Analyzer</h1>
-      <p class="section-sub">Paste a public GitHub URL and REPO-SIGHT reads your Java source directly &mdash; complexity, common code smells, and 15 rules built specifically for Java. Free.</p>
+      <p class="section-sub">Paste a public GitHub URL and REPO-SIGHT reads your Java source directly &mdash; complexity, common code smells, and 16 rules built specifically for Java. Free.</p>
       <div class="tool-hero-ctas">
         <a href="/#analyze" class="btn-primary">Analyze a repo free</a>
       </div>
@@ -8,14 +8,14 @@
 
     <section class="features">
       <h2>What REPO-SIGHT checks in your Java code</h2>
-      <p class="section-sub">15 rules, tuned for Java &mdash; 6 of them security-specific.</p>
+      <p class="section-sub">16 rules, tuned for Java &mdash; 7 of them security-specific.</p>
       <div class="features-grid">
         <div class="feature-card">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-7 4 14 2-7h6"/></svg>
           </div>
           <h3>Complexity &amp; structure</h3>
-          <p>Cyclomatic complexity, max nesting depth (flagged past 6 levels), and methods over 100 lines &mdash; the same thresholds used in the health score.</p>
+          <p>Cyclomatic complexity, max nesting depth (flagged past 6 levels), and methods over 100 lines.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon">
@@ -36,14 +36,14 @@
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-2-2M16 6l2-2M12 7v2M9 9h6a3 3 0 013 3v3a6 6 0 01-12 0v-3a3 3 0 013-3z"/></svg>
           </div>
           <h3>SQL injection risk</h3>
-          <p><code>java-sec-sql-string-concat</code> flags queries built by concatenating strings instead of using parameterized statements.</p>
+          <p><code>java-sec-sql-string-concat</code> flags <code>executeQuery</code>/<code>executeUpdate</code> calls whose query is built by concatenating strings instead of using parameterized statements.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon feature-icon-accent">
             <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6l-2-2M16 6l2-2M12 7v2M9 9h6a3 3 0 013 3v3a6 6 0 01-12 0v-3a3 3 0 013-3z"/></svg>
           </div>
           <h3>Weak crypto &amp; TLS trust</h3>
-          <p>Hardcoded secrets, <code>Runtime.exec</code>, permissive/custom TrustManagers, weak ciphers, and weak hashes &mdash; 6 security checks in total.</p>
+          <p>Hardcoded secrets, known API-key formats, <code>Runtime.exec</code>, permissive/custom TrustManagers, weak ciphers, and weak hashes &mdash; 7 security checks in total.</p>
         </div>
         <div class="feature-card">
           <div class="feature-icon feature-icon-accent">
@@ -58,8 +58,7 @@
     <section class="tool-example">
       <div class="tool-example-card">
         <span class="finding-severity">High &middot; example finding</span>
-        <pre><code>String query = "SELECT * FROM users WHERE id = " + userId;
-statement.executeQuery(query);</code></pre>
+        <pre><code>statement.executeQuery("SELECT * FROM users WHERE id = " + userId);</code></pre>
         <p class="finding-note">Illustrative example. <code>java-sec-sql-string-concat</code>: building SQL by concatenating a variable in directly opens the door to SQL injection &mdash; a parameterized query (<code>PreparedStatement</code>) closes it.</p>
       </div>
     </section>
