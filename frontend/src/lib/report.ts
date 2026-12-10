@@ -82,6 +82,8 @@ export interface FixFirstItem {
   why: string;
   fix: string;
   caveat?: string;
+  /** True when every occurrence is in a test or fixture path (ranked lower; tier and confidence unchanged). */
+  demoted?: boolean;
   /** Every rule id folded into this group; used to look up guidance for a single finding. */
   ruleIds?: string[];
   languages: string[];
