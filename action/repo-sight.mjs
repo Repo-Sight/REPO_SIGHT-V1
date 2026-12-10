@@ -105,6 +105,12 @@ export function baseFromEvent(name, event) {
   return { ref: "", label: "", pr: null, fork: false };
 }
 
+// repo-sight.yml -> second argument of enrichReport (Fix First demotion only; score and gates are untouched).
+function demoteOptions(config) {
+  if (!config) return {};
+  return { demoteTests: config.demoteTests, demotePaths: config.demote?.length ? pathMatcher(config.demote) : null };
+}
+
 const inside = (dir, top) => dir === top || dir.startsWith(top.endsWith(sep) ? top : top + sep);
 
 // -> { report, hidden } or null when there is nothing the engine supports. `hidden` counts findings that
@@ -120,7 +126,7 @@ async function scan({ bin, dir, prefix, outFile, config = null }) {
     // prefix already gone: nothing more to rewrite
   }
   const hidden = dropSkippedRules(report, config);
-  enrichReport(report);
+  enrichReport(report, demoteOptions(config));
   return { report, hidden };
 }
 
@@ -143,7 +149,7 @@ function setOutputs(env, values) {
 }
 
 /**
- * -> { exitCode, ...outputs }. deps: env, argv, fetchImpl, log (all optional, for tests).
+- -> { exitCode, ...outputs }. deps: env, argv, fetchImpl, log (all optional, for tests).
  */
 export async function run({ env = process.env, argv = [], fetchImpl = globalThis.fetch, log = console.log } = {}) {
   const inActions = env.GITHUB_ACTIONS === "true";
