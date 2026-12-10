@@ -541,6 +541,7 @@ function FixFirstCard({ report, item }: { report: ScanReport; item: FixFirstItem
         <span className="font-mono text-sm font-black">#{item.rank}</span>
         <TierBadge tier={item.tier} />
         <span className="font-mono text-[11px] uppercase text-ink/70">{item.confidence} confidence</span>
+        {item.demoted ? <span className="font-mono text-[11px] uppercase text-ink/70">· test or fixture path, ranked lower</span> : null}
         <span className="font-mono text-[11px] text-ink/70">
           · {formatNumber(item.count)} {item.count === 1 ? "occurrence" : "occurrences"} in {formatNumber(item.affectedFiles)}{" "}
           {item.affectedFiles === 1 ? "file" : "files"}
