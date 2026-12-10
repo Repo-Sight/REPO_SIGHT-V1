@@ -13,6 +13,9 @@
 //   max_function_lines: 80     fail when a function this change adds or edits is longer than this,
 //                              unless it was already that long and did not grow
 //   ignore: ["vendor/**"]      paths left out of the scan entirely (a filtered copy is scanned)
+//   demote_tests: false        findings in test/fixture paths rank lower in Fix First (default true);
+//                              false turns that built-in rule off. Score and gates are unchanged.
+//   demote: ["examples/**"]    more paths to rank lower in Fix First (same patterns as `ignore`)
 //   rules:                     per rule id or pattern: skip | warn | block
 //     "*-complex-function": block     a NEW finding of this rule fails, whatever its confidence
 //     js-empty-catch-block: skip      findings of this rule are dropped from the report
@@ -28,7 +31,7 @@ export class ConfigError extends Error {}
 export const CONFIG_FILE = "repo-sight.yml";
 export const MAX_CONFIG_BYTES = 64 * 1024;
 
-const KEYS = ["version", "preset", "fail_under", "no_new_critical", "no_new_cycles", "min_confidence", "max_function_lines", "ignore", "rules"];
+const KEYS = ["version", "preset", "fail_under", "no_new_critical", "no_new_cycles", "min_confidence", "max_function_lines", "ignore", "demote_tests", "demote", "rules"];
 const MODES = ["skip", "warn", "block"];
 const CONFIDENCES = ["high", "medium", "low"];
 
@@ -107,6 +110,24 @@ export function parseConfig(text) {
     }
   }
 
+  const demoteTests = "demote_tests" in doc ? doc.demote_tests : true;
+  if (typeof demoteTests !== "boolean") fail("\"demote_tests\" must be true or false.");
+
+  let demote = [];
+  if ("demote" in doc) {
+    if (!Array.isArray(doc.demote) || doc.demote.some((p) => typeof p !== "string")) fail("\"demote\" must be a list of path patterns.");
+    if (doc.demote.length > 100) fail("\"demote\" may have at most 100 patterns.");
+    demote = doc.demote.map((p) => p.trim());
+    for (const p of demote) {
+      try {
+        compilePathGlob(p);
+      } catch (err) {
+        if (err instanceof GlobError) fail(`"demote" entry "${p.slice(0, 40)}": ${err.message}.`);
+        throw err;
+      }
+    }
+  }
+
   const rules = [];
   if ("rules" in doc && doc.rules !== null) {
     if (typeof doc.rules !== "object" || Array.isArray(doc.rules)) fail("\"rules\" must map a rule id or pattern to skip, warn or block.");
@@ -126,5 +147,5 @@ export function parseConfig(text) {
   // Your own rules come first, so they win over the preset's when both match.
   for (const [pattern, mode] of base.rules ?? []) if (!rules.some((r) => r.pattern === pattern)) rules.push({ pattern, mode });
 
-  return { version: 1, preset, failUnder, noNewCritical, noNewCycles, minConfidence, maxFunctionLines, ignore, rules };
+  return { version: 1, preset, failUnder, noNewCritical, noNewCycles, minConfidence, maxFunctionLines, ignore, demoteTests, demote, rules };
 }
