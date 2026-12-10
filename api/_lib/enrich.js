@@ -21,6 +21,7 @@
 // test for the field, and scans enriched before it existed get it on read.
 import { getRule } from "./ruleCatalog.js";
 import { ensureFingerprints } from "./fingerprint.js";
+import { DEMOTE_FACTOR, isDemotedPath } from "./demote.js";
 
 export const ENRICHED_SCHEMA_VERSION = 3;
 export const FIX_FIRST_LIMIT = 5;
@@ -61,8 +62,17 @@ function emptyTierCounts() {
   return { critical: 0, high: 0, medium: 0, low: 0 };
 }
 
-export function enrichReport(report) {
+// Optional second argument (Action and MCP pass it from repo-sight.yml):
+//   demoteTests  false turns the built-in test/fixture path rule off (default true)
+//   demotePaths  (path) => boolean, extra paths to demote (the `demote:` globs)
+// A finding in a demoted path keeps its tier and confidence and stays in tierCounts; only its
+// Fix First group is split off, scored x DEMOTE_FACTOR and marked `demoted: true`.
+export function enrichReport(report, opts = {}) {
   try {
+    const demoteTests = opts?.demoteTests !== false;
+    const extra = typeof opts?.demotePaths === "function" ? opts.demotePaths : null;
+    const isDemoted = (path) => (demoteTests && isDemotedPath(path)) || (extra !== null && typeof path === "string" && extra(path) === true);
+
     if (!report || typeof report !== "object" || Array.isArray(report)) return report;
 
     // Already enriched (e.g. stored by a newer deploy): leave untouched.
@@ -89,14 +99,15 @@ export function enrichReport(report) {
 
       const ruleId = typeof v.ruleId === "string" ? v.ruleId : "unknown";
       const title = rule?.title ?? ruleId;
-      const key = `${title}|${v.tier}|${v.confidence}`;
+      const demoted = isDemoted(v.path);
+      const key = `${title}|${v.tier}|${v.confidence}${demoted ? "|demoted" : ""}`;
       let g = groups.get(key);
       if (!g) {
         g = {
           title,
           tier: v.tier,
           confidence: v.confidence,
-          score: scoreOf(v.tier, v.confidence),
+          score: demoted ? Math.round(scoreOf(v.tier, v.confidence) * DEMOTE_FACTOR * 10) / 10 : scoreOf(v.tier, v.confidence),
           category: v.category ?? (rule?.category || "style"),
           // Uncatalogued rules fall back to the analyser's own one-line
           // message (derived from scanned source -- consumers must escape
@@ -112,6 +123,7 @@ export function enrichReport(report) {
           locations: [],
         };
         if (rule?.caveat) g.caveat = rule.caveat;
+        if (demoted) g.demoted = true;
         groups.set(key, g);
       }
       g.count += 1;
