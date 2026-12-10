@@ -99,7 +99,7 @@ test("rule globs: ids and *, nothing else", () => {
 // ---- the config ------------------------------------------------------------------------------------
 
 test("parseConfig: a minimal file, every key, and the defaults", () => {
-  assert.deepEqual(parseConfig("version: 1\n"), { version: 1, preset: null, failUnder: null, noNewCritical: false, noNewCycles: false, minConfidence: "high", maxFunctionLines: null, ignore: [], rules: [] });
+  assert.deepEqual(parseConfig("version: 1\n"), { version: 1, preset: null, failUnder: null, noNewCritical: false, noNewCycles: false, minConfidence: "high", maxFunctionLines: null, ignore: [], demoteTests: true, demote: [], rules: [] });
   const c = parseConfig('version: 1\nfail_under: 70\nno_new_critical: true\nmin_confidence: medium\nmax_function_lines: 80\nignore:\n  - "vendor/**"\nrules:\n  js-eval: warn\n  "*-complex-function": block\n');
   assert.equal(c.failUnder, 70);
   assert.equal(c.noNewCritical, true);
