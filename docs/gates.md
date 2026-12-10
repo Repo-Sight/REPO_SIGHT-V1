@@ -14,6 +14,9 @@ max_function_lines: 80  # fail when a function this change adds or edits is long
 ignore:                 # paths left out of the scan, the score included
   - "vendor/**"
   - "**/generated/**"
+demote_tests: true      # default true; false turns off the built-in test/fixture demotion
+demote:                 # more paths to rank lower in Fix First (same patterns as ignore)
+  - "examples/**"
 rules:                  # per rule id or pattern: skip | warn | block
   "*-complex-function": block        # any NEW finding of this rule fails, whatever its confidence
   js-empty-catch-block: skip         # dropped from the report
@@ -21,6 +24,15 @@ rules:                  # per rule id or pattern: skip | warn | block
 ```
 
 Patterns that start with `*` must be in quotes (YAML reads a bare `*` as an alias). Write `skip`, not `off`: YAML 1.1 reads `off` and `no` as booleans.
+
+## Test and fixture paths rank lower
+
+Findings in test and fixture paths are real, but rarely the first thing to fix. In **Fix First** they form their own group, scored at a quarter of the production score and marked "test or fixture path, ranked lower". Nothing is hidden: tier, confidence, the tier counts, the score and every gate are unchanged. To leave files out of the score and the gates, use `ignore`.
+
+- Matches whole directory names (`test`, `tests`, `__tests__`, `spec`, `fixture`, `fixtures`, `__fixtures__`, `testdata`, `mocks`, `__mocks__`, `e2e`) and these file names: `*.test.*`, `*.spec.*`, `*_test.*`, `test_*`, and `*Test`/`*Tests` for `.java`, `.cs` and `.php`. Never substrings, so `latest/` and `contest.py` stay as production code.
+- `demote_tests: false` turns the built-in rule off. `demote:` globs still apply.
+- Real code in a folder named `test/` (for example a test-utilities package) is demoted too. Set `demote_tests: false` for such a repository. The factor is 0.25, not 0, so a critical finding in a test path still shows.
+- Scans stored before this change keep their old ranking.
 
 ## What blocks, and what does not
 
