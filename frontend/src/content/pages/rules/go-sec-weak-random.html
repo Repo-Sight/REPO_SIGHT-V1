@@ -1,0 +1,64 @@
+<h1>Predictable random numbers in Go</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>math/rand is predictable: anyone who sees a few outputs can work out the next ones. That is fine for shuffling, not for session tokens, reset links or keys.</p>
+
+    <p><strong>Rule ID:</strong> <code>go-sec-weak-random</code> &middot; <strong>Impact:</strong> medium &middot; <strong>Confidence:</strong> low &middot; <strong>Type:</strong> security</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>The code calls rand() / srand(), which are not cryptographically secure.</p>
+
+    <h2>Why it matters</h2>
+    <p>The output is predictable, so tokens, keys or nonces generated from it can be guessed.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>token.go</code> before the fix. REPO-SIGHT reports <code>go-sec-weak-random</code> on it.</p>
+
+<pre><code>package main
+
+import (
+	"fmt"
+	"math/rand"
+)
+
+func newToken() string {
+	return fmt.Sprintf("%x", rand.Int63())
+}</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>package main
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+)
+
+func newToken() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}</code></pre>
+
+    <p>crypto/rand reads from the operating system's secure random source. It can fail, so the function now returns an error as well as the token.</p>
+
+    <h2>How to fix it</h2>
+    <p>Use crypto/rand for tokens, keys and nonces. math/rand is fine for non-security work such as jitter or shuffling.</p>
+
+    <h2>Limits of this check</h2>
+    <p>Only matters when the value is used for security.</p>
+
+    <h2>The same problem in other languages</h2>
+    <ul>
+      <li><a href="/rules/#cpp-sec-weak-random">C++</a>: Predictable random numbers (<code>cpp-sec-weak-random</code>)</li>
+      <li><a href="/rules/#c-sec-weak-random">C</a>: Predictable random numbers (<code>c-sec-weak-random</code>)</li>
+      <li><a href="/rules/#php-sec-weak-random">PHP</a>: Predictable random numbers (<code>php-sec-weak-random</code>)</li>
+    </ul>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/go-code-analyzer.html">Go analyzer</a>.</p>
