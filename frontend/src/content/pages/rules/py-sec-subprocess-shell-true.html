@@ -1,0 +1,40 @@
+<h1>subprocess with shell=True in Python</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>With shell=True the command is handed to a shell, so any part of the string that came from a user can add commands of its own.</p>
+
+    <p><strong>Rule ID:</strong> <code>py-sec-subprocess-shell-true</code> &middot; <strong>Impact:</strong> high &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> security</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>A subprocess call (run, Popen, call, check_call or check_output) passes shell=True.</p>
+
+    <h2>Why it matters</h2>
+    <p>The command string is interpreted by a shell, so any untrusted value in it can inject arbitrary shell commands.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>backup.py</code> before the fix. REPO-SIGHT reports <code>py-sec-subprocess-shell-true</code> on it.</p>
+
+<pre><code>import subprocess
+
+
+def archive(folder):
+    subprocess.run("tar czf backup.tgz " + folder, shell=True, check=True)</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>import subprocess
+
+
+def archive(folder):
+    subprocess.run(["tar", "czf", "backup.tgz", folder], check=True)</code></pre>
+
+    <p>With a list of arguments no shell is involved, so the folder name is passed as one argument and nothing in it is interpreted.</p>
+
+    <h2>How to fix it</h2>
+    <p>Pass the command and its arguments as a list and remove shell=True (the default is shell=False).</p>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/python-code-analyzer.html">Python analyzer</a>.</p>
