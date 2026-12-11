@@ -1,0 +1,101 @@
+<h1>Overly complex function in Go</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>Every if, else if, loop, case and &amp;&amp; or || adds a path through the function. Past a limit of ten paths it gets hard to test and to change safely.</p>
+
+    <p><strong>Rule ID:</strong> <code>go-complex-function</code> &middot; <strong>Impact:</strong> medium &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> style</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>A single function has a cyclomatic complexity over 10: more than nine independent decision points (if, loops, case, catch, &amp;&amp; / ||, ternaries) in its own body.</p>
+
+    <h2>Why it matters</h2>
+    <p>Every decision point is another path to test and another place for a bug. Code produced quickly, by hand or with an AI assistant, tends to pile branches into one function because adding an if is easier than restructuring.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>grade.go</code> before the fix. REPO-SIGHT reports <code>go-complex-function</code> on it.</p>
+
+<pre><code>package main
+
+func grade(score int, late bool, bonus bool) string {
+	if score &gt;= 95 {
+		return "A+"
+	} else if score &gt;= 90 {
+		return "A"
+	} else if score &gt;= 85 {
+		return "B+"
+	} else if score &gt;= 80 {
+		return "B"
+	} else if score &gt;= 75 {
+		return "C+"
+	} else if score &gt;= 70 {
+		return "C"
+	} else if score &gt;= 60 {
+		return "D"
+	}
+	if late &amp;&amp; score &gt;= 50 {
+		return "D-"
+	}
+	if bonus &amp;&amp; score &gt;= 40 {
+		return "E+"
+	}
+	return "F"
+}</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>package main
+
+type band struct {
+	min   int
+	label string
+}
+
+var bands = []band{
+	{95, "A+"}, {90, "A"}, {85, "B+"}, {80, "B"},
+	{75, "C+"}, {70, "C"}, {60, "D"},
+}
+
+func grade(score int, late bool, bonus bool) string {
+	for _, b := range bands {
+		if score &gt;= b.min {
+			return b.label
+		}
+	}
+	return fallbackGrade(score, late, bonus)
+}
+
+func fallbackGrade(score int, late bool, bonus bool) string {
+	if late &amp;&amp; score &gt;= 50 {
+		return "D-"
+	}
+	if bonus &amp;&amp; score &gt;= 40 {
+		return "E+"
+	}
+	return "F"
+}</code></pre>
+
+    <p>The grade bands became data in a table, so adding a band is a one-line change, and the leftover rules moved into a second small function. Both versions return the same grades for the same input; check that with tests before you refactor your own code.</p>
+
+    <h2>How to fix it</h2>
+    <p>Split it into smaller functions that each handle one case, replace long if/else chains with early returns or a lookup table, and add tests before you refactor.</p>
+
+    <h2>Limits of this check</h2>
+    <p>Counted from the function's own body; a nested function is measured separately. A flat switch with many simple cases can score high without being hard to read.</p>
+
+    <h2>The same problem in other languages</h2>
+    <ul>
+      <li><a href="/rules/#cpp-complex-function">C++</a>: Overly complex function (<code>cpp-complex-function</code>)</li>
+      <li><a href="/rules/#py-complex-function">Python</a>: Overly complex function (<code>py-complex-function</code>)</li>
+      <li><a href="/rules/#java-complex-function">Java</a>: Overly complex function (<code>java-complex-function</code>)</li>
+      <li><a href="/rules/#csharp-complex-function">C#</a>: Overly complex function (<code>csharp-complex-function</code>)</li>
+      <li><a href="/rules/#js-complex-function">JavaScript</a>: Overly complex function (<code>js-complex-function</code>)</li>
+      <li><a href="/rules/#ts-complex-function">TypeScript</a>: Overly complex function (<code>ts-complex-function</code>)</li>
+      <li><a href="/rules/#c-complex-function">C</a>: Overly complex function (<code>c-complex-function</code>)</li>
+      <li><a href="/rules/#php-complex-function">PHP</a>: Overly complex function (<code>php-complex-function</code>)</li>
+    </ul>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/go-code-analyzer.html">Go analyzer</a>.</p>
