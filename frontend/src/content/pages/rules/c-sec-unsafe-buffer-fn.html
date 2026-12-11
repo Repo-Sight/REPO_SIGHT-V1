@@ -1,0 +1,53 @@
+<h1>Unbounded buffer copy in C</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>strcpy copies until it finds a terminating zero and never checks the size of the destination, so a long input overflows the buffer. This is a classic memory-safety bug.</p>
+
+    <p><strong>Rule ID:</strong> <code>c-sec-unsafe-buffer-fn</code> &middot; <strong>Impact:</strong> high &middot; <strong>Confidence:</strong> medium &middot; <strong>Type:</strong> security</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>The code calls strcpy, strcat, sprintf or gets, which do not check the size of the destination buffer.</p>
+
+    <h2>Why it matters</h2>
+    <p>Input longer than the buffer overwrites neighbouring memory (buffer overflow), a classic route to crashes and remote code execution.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>greet.c</code> before the fix. REPO-SIGHT reports <code>c-sec-unsafe-buffer-fn</code> on it.</p>
+
+<pre><code>#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+
+void greet(const char *name) {
+    char buf[16];
+    strcpy(buf, name);
+    printf("Hello, %s\n", buf);
+}</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>#include &lt;stdio.h&gt;
+
+void greet(const char *name) {
+    char buf[16];
+    snprintf(buf, sizeof buf, "%s", name);
+    printf("Hello, %s\n", buf);
+}</code></pre>
+
+    <p>snprintf never writes more than the size you give it and always terminates the string. Check its return value if you need to detect truncation.</p>
+
+    <h2>How to fix it</h2>
+    <p>Use bounded calls: snprintf instead of sprintf, fgets instead of gets, and strlcpy/strlcat or a length-checked memcpy instead of strcpy/strcat. Check lengths before copying.</p>
+
+    <h2>Limits of this check</h2>
+    <p>Copying a string of known-safe length is fine; the analyser cannot prove lengths.</p>
+
+    <h2>The same problem in other languages</h2>
+    <ul>
+      <li><a href="/rules/#cpp-sec-unsafe-buffer-fn">C++</a>: Unbounded buffer copy (<code>cpp-sec-unsafe-buffer-fn</code>)</li>
+    </ul>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/c-code-analyzer.html">C analyzer</a>.</p>
