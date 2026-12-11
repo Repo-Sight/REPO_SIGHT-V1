@@ -1,0 +1,64 @@
+<h1>defer inside a loop in Go</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>defer runs when the surrounding function returns, not at the end of each loop pass. Deferred calls pile up, so every file stays open until the whole function finishes.</p>
+
+    <p><strong>Rule ID:</strong> <code>go-defer-in-loop</code> &middot; <strong>Impact:</strong> medium &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> style</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>A defer statement sits directly in a loop body, so it runs when the surrounding function returns, not at the end of each iteration.</p>
+
+    <h2>Why it matters</h2>
+    <p>Files, connections and locks opened in the loop stay open until the function ends. With many iterations that exhausts file handles or memory, and a lock held across iterations can deadlock.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>files.go</code> before the fix. REPO-SIGHT reports <code>go-defer-in-loop</code> on it.</p>
+
+<pre><code>package main
+
+import "os"
+
+func readAll(paths []string) {
+	for _, p := range paths {
+		f, err := os.Open(p)
+		if err != nil {
+			continue
+		}
+		defer f.Close()
+		_ = f
+	}
+}</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>package main
+
+import "os"
+
+func readOne(p string) {
+	f, err := os.Open(p)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+}
+
+func readAll(paths []string) {
+	for _, p := range paths {
+		readOne(p)
+	}
+}</code></pre>
+
+    <p>The loop body moved into its own function, so each file is closed when that function returns, at the end of every pass.</p>
+
+    <h2>How to fix it</h2>
+    <p>Move the loop body into its own function so defer runs once per iteration, or close the resource explicitly at the end of each pass.</p>
+
+    <h2>Limits of this check</h2>
+    <p>A loop that runs a handful of times is harmless; the risk grows with the iteration count.</p>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/go-code-analyzer.html">Go analyzer</a>.</p>
