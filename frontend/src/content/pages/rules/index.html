@@ -1,0 +1,195 @@
+<h1>Rule reference</h1>
+
+    <p>Every check REPO-SIGHT applies: 152 rules across 9 languages. Each rule has an impact (how serious the problem is if the finding is real) and a confidence (how likely a match is to be a genuine problem). The analyser reads tokens and does not follow data between functions, so the confidence is part of the finding.</p>
+
+    <p>Rules with a worked before-and-after example link to their own page. The rest are listed here.</p>
+
+    <h2 id="c">C (19 rules)</h2>
+    <ul>
+      <li id="c-sec-hardcoded-secret">Hardcoded credential &mdash; <code>c-sec-hardcoded-secret</code>, critical impact, medium confidence</li>
+      <li id="c-sec-secret-token">Live-looking API token in the source &mdash; <code>c-sec-secret-token</code>, critical impact, high confidence</li>
+      <li id="c-sec-system-call">OS command execution &mdash; <code>c-sec-system-call</code>, high impact, medium confidence</li>
+      <li id="c-sec-popen-call">OS command execution &mdash; <code>c-sec-popen-call</code>, high impact, medium confidence</li>
+      <li id="c-sec-unsafe-buffer-fn"><a href="/rules/c-sec-unsafe-buffer-fn.html">Unbounded buffer copy</a> &mdash; <code>c-sec-unsafe-buffer-fn</code>, high impact, medium confidence</li>
+      <li id="c-sec-weak-hash">Weak hash algorithm (MD5 / SHA-1) &mdash; <code>c-sec-weak-hash</code>, medium impact, low confidence</li>
+      <li id="c-sec-weak-random">Predictable random numbers &mdash; <code>c-sec-weak-random</code>, medium impact, low confidence</li>
+      <li id="c-sec-format-string">Variable used as a printf format string &mdash; <code>c-sec-format-string</code>, high impact, medium confidence</li>
+      <li id="c-sec-unsafe-scanf">Unbounded string read (scanf %s) &mdash; <code>c-sec-unsafe-scanf</code>, high impact, medium confidence</li>
+      <li id="c-sec-insecure-temp-file">Predictable temporary file name &mdash; <code>c-sec-insecure-temp-file</code>, medium impact, high confidence</li>
+      <li id="c-malloc-unchecked">Allocation result used without a NULL check &mdash; <code>c-malloc-unchecked</code>, medium impact, medium confidence</li>
+      <li id="c-realloc-self-assign">realloc result assigned to the pointer it resizes &mdash; <code>c-realloc-self-assign</code>, medium impact, medium confidence</li>
+      <li id="c-macro-multi-statement">Macro with several statements &mdash; <code>c-macro-multi-statement</code>, low impact, low confidence</li>
+      <li id="c-magic-number-literal">Magic number in a condition &mdash; <code>c-magic-number-literal</code>, low impact, low confidence</li>
+      <li id="c-long-function">Very long function &mdash; <code>c-long-function</code>, medium impact, high confidence</li>
+      <li id="c-deep-nesting">Deeply nested code &mdash; <code>c-deep-nesting</code>, medium impact, high confidence</li>
+      <li id="c-complex-function">Overly complex function &mdash; <code>c-complex-function</code>, medium impact, high confidence</li>
+      <li id="c-unreviewed-placeholder">Unreviewed placeholder or AI leftover &mdash; <code>c-unreviewed-placeholder</code>, medium impact, medium confidence</li>
+      <li id="c-todo-without-ticket">TODO/FIXME without a ticket &mdash; <code>c-todo-without-ticket</code>, low impact, high confidence</li>
+    </ul>
+
+    <h2 id="cpp">C++ (16 rules)</h2>
+    <ul>
+      <li id="cpp-sec-hardcoded-secret">Hardcoded credential &mdash; <code>cpp-sec-hardcoded-secret</code>, critical impact, medium confidence</li>
+      <li id="cpp-sec-secret-token">Live-looking API token in the source &mdash; <code>cpp-sec-secret-token</code>, critical impact, high confidence</li>
+      <li id="cpp-sec-system-call">OS command execution &mdash; <code>cpp-sec-system-call</code>, high impact, medium confidence</li>
+      <li id="cpp-sec-popen-call">OS command execution &mdash; <code>cpp-sec-popen-call</code>, high impact, medium confidence</li>
+      <li id="cpp-sec-unsafe-buffer-fn">Unbounded buffer copy &mdash; <code>cpp-sec-unsafe-buffer-fn</code>, high impact, medium confidence</li>
+      <li id="cpp-sec-weak-hash">Weak hash algorithm (MD5 / SHA-1) &mdash; <code>cpp-sec-weak-hash</code>, medium impact, low confidence</li>
+      <li id="cpp-sec-weak-random">Predictable random numbers &mdash; <code>cpp-sec-weak-random</code>, medium impact, low confidence</li>
+      <li id="cpp-catch-all-ellipsis">Empty catch(...) block &mdash; <code>cpp-catch-all-ellipsis</code>, medium impact, high confidence</li>
+      <li id="cpp-using-namespace-std-header">using namespace std in a header &mdash; <code>cpp-using-namespace-std-header</code>, medium impact, high confidence</li>
+      <li id="cpp-raw-new-delete"><a href="/rules/cpp-raw-new-delete.html">Manual new/delete</a> &mdash; <code>cpp-raw-new-delete</code>, medium impact, medium confidence</li>
+      <li id="cpp-magic-number-literal">Magic number in a condition &mdash; <code>cpp-magic-number-literal</code>, low impact, low confidence</li>
+      <li id="cpp-long-function">Very long function &mdash; <code>cpp-long-function</code>, medium impact, high confidence</li>
+      <li id="cpp-deep-nesting">Deeply nested code &mdash; <code>cpp-deep-nesting</code>, medium impact, high confidence</li>
+      <li id="cpp-complex-function">Overly complex function &mdash; <code>cpp-complex-function</code>, medium impact, high confidence</li>
+      <li id="cpp-unreviewed-placeholder">Unreviewed placeholder or AI leftover &mdash; <code>cpp-unreviewed-placeholder</code>, medium impact, medium confidence</li>
+      <li id="cpp-todo-without-ticket">TODO/FIXME without a ticket &mdash; <code>cpp-todo-without-ticket</code>, low impact, high confidence</li>
+    </ul>
+
+    <h2 id="python">Python (17 rules)</h2>
+    <ul>
+      <li id="py-sec-hardcoded-secret"><a href="/rules/py-sec-hardcoded-secret.html">Hardcoded credential</a> &mdash; <code>py-sec-hardcoded-secret</code>, critical impact, medium confidence</li>
+      <li id="py-sec-secret-token">Live-looking API token in the source &mdash; <code>py-sec-secret-token</code>, critical impact, high confidence</li>
+      <li id="py-sec-eval-exec">Dynamic code execution &mdash; <code>py-sec-eval-exec</code>, high impact, medium confidence</li>
+      <li id="py-sec-subprocess-shell-true"><a href="/rules/py-sec-subprocess-shell-true.html">subprocess with shell=True</a> &mdash; <code>py-sec-subprocess-shell-true</code>, high impact, high confidence</li>
+      <li id="py-sec-os-system">OS command execution &mdash; <code>py-sec-os-system</code>, high impact, medium confidence</li>
+      <li id="py-sec-pickle-load">Unsafe deserialization (pickle) &mdash; <code>py-sec-pickle-load</code>, high impact, medium confidence</li>
+      <li id="py-sec-yaml-unsafe-load"><a href="/rules/py-sec-yaml-unsafe-load.html">Unsafe YAML loading</a> &mdash; <code>py-sec-yaml-unsafe-load</code>, high impact, high confidence</li>
+      <li id="py-sec-weak-hash"><a href="/rules/py-sec-weak-hash.html">Weak hash algorithm (MD5 / SHA-1)</a> &mdash; <code>py-sec-weak-hash</code>, medium impact, low confidence</li>
+      <li id="py-bare-except"><a href="/rules/py-bare-except.html">Bare except clause</a> &mdash; <code>py-bare-except</code>, medium impact, high confidence</li>
+      <li id="py-mutable-default-arg"><a href="/rules/py-mutable-default-arg.html">Mutable default argument</a> &mdash; <code>py-mutable-default-arg</code>, medium impact, high confidence</li>
+      <li id="py-mutable-class-attribute">Shared mutable class attribute &mdash; <code>py-mutable-class-attribute</code>, medium impact, medium confidence</li>
+      <li id="py-wildcard-import">Wildcard import &mdash; <code>py-wildcard-import</code>, low impact, high confidence</li>
+      <li id="py-long-function">Very long function &mdash; <code>py-long-function</code>, medium impact, high confidence</li>
+      <li id="py-deep-nesting">Deeply nested code &mdash; <code>py-deep-nesting</code>, medium impact, high confidence</li>
+      <li id="py-complex-function">Overly complex function &mdash; <code>py-complex-function</code>, medium impact, high confidence</li>
+      <li id="py-unreviewed-placeholder">Unreviewed placeholder or AI leftover &mdash; <code>py-unreviewed-placeholder</code>, medium impact, medium confidence</li>
+      <li id="py-todo-without-ticket">TODO/FIXME without a ticket &mdash; <code>py-todo-without-ticket</code>, low impact, high confidence</li>
+    </ul>
+
+    <h2 id="java">Java (16 rules)</h2>
+    <ul>
+      <li id="java-sec-hardcoded-secret">Hardcoded credential &mdash; <code>java-sec-hardcoded-secret</code>, critical impact, medium confidence</li>
+      <li id="java-sec-secret-token">Live-looking API token in the source &mdash; <code>java-sec-secret-token</code>, critical impact, high confidence</li>
+      <li id="java-sec-runtime-exec">OS command execution &mdash; <code>java-sec-runtime-exec</code>, high impact, medium confidence</li>
+      <li id="java-sec-sql-string-concat">SQL built by string concatenation &mdash; <code>java-sec-sql-string-concat</code>, high impact, medium confidence</li>
+      <li id="java-sec-weak-cipher"><a href="/rules/java-sec-weak-cipher.html">Broken encryption algorithm</a> &mdash; <code>java-sec-weak-cipher</code>, high impact, high confidence</li>
+      <li id="java-sec-trust-manager-review">Custom certificate validation &mdash; <code>java-sec-trust-manager-review</code>, medium impact, low confidence</li>
+      <li id="java-sec-weak-hash">Weak hash algorithm (MD5 / SHA-1) &mdash; <code>java-sec-weak-hash</code>, medium impact, low confidence</li>
+      <li id="java-empty-catch-block"><a href="/rules/java-empty-catch-block.html">Empty error handler</a> &mdash; <code>java-empty-catch-block</code>, high impact, high confidence</li>
+      <li id="java-raw-type-usage">Raw generic type &mdash; <code>java-raw-type-usage</code>, low impact, medium confidence</li>
+      <li id="java-public-field">Public field &mdash; <code>java-public-field</code>, low impact, medium confidence</li>
+      <li id="java-long-method">Very long function &mdash; <code>java-long-method</code>, medium impact, high confidence</li>
+      <li id="java-deep-nesting">Deeply nested code &mdash; <code>java-deep-nesting</code>, medium impact, high confidence</li>
+      <li id="java-complex-function">Overly complex function &mdash; <code>java-complex-function</code>, medium impact, high confidence</li>
+      <li id="java-unreviewed-placeholder">Unreviewed placeholder or AI leftover &mdash; <code>java-unreviewed-placeholder</code>, medium impact, medium confidence</li>
+      <li id="java-todo-without-ticket">TODO/FIXME without a ticket &mdash; <code>java-todo-without-ticket</code>, low impact, high confidence</li>
+      <li id="java-printstacktrace">Debug output instead of a logger &mdash; <code>java-printstacktrace</code>, low impact, high confidence</li>
+    </ul>
+
+    <h2 id="typescript">TypeScript (17 rules)</h2>
+    <ul>
+      <li id="ts-sec-hardcoded-secret">Hardcoded credential &mdash; <code>ts-sec-hardcoded-secret</code>, critical impact, medium confidence</li>
+      <li id="ts-sec-secret-token">Live-looking API token in the source &mdash; <code>ts-sec-secret-token</code>, critical impact, high confidence</li>
+      <li id="ts-sec-eval">Dynamic code execution &mdash; <code>ts-sec-eval</code>, high impact, medium confidence</li>
+      <li id="ts-sec-child-process-exec">OS command execution &mdash; <code>ts-sec-child-process-exec</code>, high impact, medium confidence</li>
+      <li id="ts-sec-sql-string-concat">SQL built by string concatenation &mdash; <code>ts-sec-sql-string-concat</code>, high impact, medium confidence</li>
+      <li id="ts-sec-inner-html">Raw HTML insertion (innerHTML) &mdash; <code>ts-sec-inner-html</code>, high impact, low confidence</li>
+      <li id="ts-sec-disabled-tls">TLS certificate validation disabled &mdash; <code>ts-sec-disabled-tls</code>, high impact, high confidence</li>
+      <li id="ts-sec-weak-hash">Weak hash algorithm (MD5 / SHA-1) &mdash; <code>ts-sec-weak-hash</code>, medium impact, low confidence</li>
+      <li id="ts-empty-catch-block">Empty error handler &mdash; <code>ts-empty-catch-block</code>, high impact, high confidence</li>
+      <li id="ts-loose-equality">Loose equality (== / !=) &mdash; <code>ts-loose-equality</code>, low impact, medium confidence</li>
+      <li id="ts-var-usage">var declaration &mdash; <code>ts-var-usage</code>, low impact, high confidence</li>
+      <li id="ts-explicit-any">Explicit any type &mdash; <code>ts-explicit-any</code>, low impact, medium confidence</li>
+      <li id="ts-long-method">Very long function &mdash; <code>ts-long-method</code>, medium impact, high confidence</li>
+      <li id="ts-deep-nesting">Deeply nested code &mdash; <code>ts-deep-nesting</code>, medium impact, high confidence</li>
+      <li id="ts-complex-function">Overly complex function &mdash; <code>ts-complex-function</code>, medium impact, high confidence</li>
+      <li id="ts-unreviewed-placeholder">Unreviewed placeholder or AI leftover &mdash; <code>ts-unreviewed-placeholder</code>, medium impact, medium confidence</li>
+      <li id="ts-todo-without-ticket">TODO/FIXME without a ticket &mdash; <code>ts-todo-without-ticket</code>, low impact, high confidence</li>
+    </ul>
+
+    <h2 id="javascript">JavaScript (16 rules)</h2>
+    <ul>
+      <li id="js-sec-hardcoded-secret">Hardcoded credential &mdash; <code>js-sec-hardcoded-secret</code>, critical impact, medium confidence</li>
+      <li id="js-sec-secret-token"><a href="/rules/js-sec-secret-token.html">Live-looking API token in the source</a> &mdash; <code>js-sec-secret-token</code>, critical impact, high confidence</li>
+      <li id="js-sec-eval"><a href="/rules/js-sec-eval.html">Dynamic code execution</a> &mdash; <code>js-sec-eval</code>, high impact, medium confidence</li>
+      <li id="js-sec-child-process-exec">OS command execution &mdash; <code>js-sec-child-process-exec</code>, high impact, medium confidence</li>
+      <li id="js-sec-sql-string-concat"><a href="/rules/js-sec-sql-string-concat.html">SQL built by string concatenation</a> &mdash; <code>js-sec-sql-string-concat</code>, high impact, medium confidence</li>
+      <li id="js-sec-inner-html">Raw HTML insertion (innerHTML) &mdash; <code>js-sec-inner-html</code>, high impact, low confidence</li>
+      <li id="js-sec-disabled-tls">TLS certificate validation disabled &mdash; <code>js-sec-disabled-tls</code>, high impact, high confidence</li>
+      <li id="js-sec-weak-hash">Weak hash algorithm (MD5 / SHA-1) &mdash; <code>js-sec-weak-hash</code>, medium impact, low confidence</li>
+      <li id="js-empty-catch-block">Empty error handler &mdash; <code>js-empty-catch-block</code>, high impact, high confidence</li>
+      <li id="js-loose-equality">Loose equality (== / !=) &mdash; <code>js-loose-equality</code>, low impact, medium confidence</li>
+      <li id="js-var-usage">var declaration &mdash; <code>js-var-usage</code>, low impact, high confidence</li>
+      <li id="js-long-method">Very long function &mdash; <code>js-long-method</code>, medium impact, high confidence</li>
+      <li id="js-deep-nesting"><a href="/rules/js-deep-nesting.html">Deeply nested code</a> &mdash; <code>js-deep-nesting</code>, medium impact, high confidence</li>
+      <li id="js-complex-function">Overly complex function &mdash; <code>js-complex-function</code>, medium impact, high confidence</li>
+      <li id="js-unreviewed-placeholder">Unreviewed placeholder or AI leftover &mdash; <code>js-unreviewed-placeholder</code>, medium impact, medium confidence</li>
+      <li id="js-todo-without-ticket">TODO/FIXME without a ticket &mdash; <code>js-todo-without-ticket</code>, low impact, high confidence</li>
+    </ul>
+
+    <h2 id="csharp">C# (16 rules)</h2>
+    <ul>
+      <li id="csharp-sec-hardcoded-secret">Hardcoded credential &mdash; <code>csharp-sec-hardcoded-secret</code>, critical impact, medium confidence</li>
+      <li id="csharp-sec-secret-token">Live-looking API token in the source &mdash; <code>csharp-sec-secret-token</code>, critical impact, high confidence</li>
+      <li id="csharp-sec-process-start">OS command execution &mdash; <code>csharp-sec-process-start</code>, medium impact, medium confidence</li>
+      <li id="csharp-sec-sql-string-concat">SQL built by string concatenation &mdash; <code>csharp-sec-sql-string-concat</code>, high impact, medium confidence</li>
+      <li id="csharp-sec-weak-cipher">Broken encryption algorithm &mdash; <code>csharp-sec-weak-cipher</code>, high impact, high confidence</li>
+      <li id="csharp-sec-cert-validation-disabled">Custom certificate validation &mdash; <code>csharp-sec-cert-validation-disabled</code>, medium impact, low confidence</li>
+      <li id="csharp-sec-weak-hash">Weak hash algorithm (MD5 / SHA-1) &mdash; <code>csharp-sec-weak-hash</code>, medium impact, low confidence</li>
+      <li id="csharp-empty-catch-block">Empty error handler &mdash; <code>csharp-empty-catch-block</code>, high impact, high confidence</li>
+      <li id="csharp-async-void"><a href="/rules/csharp-async-void.html">async void method</a> &mdash; <code>csharp-async-void</code>, medium impact, high confidence</li>
+      <li id="csharp-public-field">Public field &mdash; <code>csharp-public-field</code>, low impact, medium confidence</li>
+      <li id="csharp-long-method">Very long function &mdash; <code>csharp-long-method</code>, medium impact, high confidence</li>
+      <li id="csharp-deep-nesting">Deeply nested code &mdash; <code>csharp-deep-nesting</code>, medium impact, high confidence</li>
+      <li id="csharp-complex-function">Overly complex function &mdash; <code>csharp-complex-function</code>, medium impact, high confidence</li>
+      <li id="csharp-unreviewed-placeholder">Unreviewed placeholder or AI leftover &mdash; <code>csharp-unreviewed-placeholder</code>, medium impact, medium confidence</li>
+      <li id="csharp-todo-without-ticket">TODO/FIXME without a ticket &mdash; <code>csharp-todo-without-ticket</code>, low impact, high confidence</li>
+      <li id="csharp-console-writeline">Debug output instead of a logger &mdash; <code>csharp-console-writeline</code>, low impact, high confidence</li>
+    </ul>
+
+    <h2 id="go">Go (16 rules)</h2>
+    <ul>
+      <li id="go-sec-hardcoded-secret">Hardcoded credential &mdash; <code>go-sec-hardcoded-secret</code>, critical impact, medium confidence</li>
+      <li id="go-sec-secret-token">Live-looking API token in the source &mdash; <code>go-sec-secret-token</code>, critical impact, high confidence</li>
+      <li id="go-sec-command-exec">OS command execution &mdash; <code>go-sec-command-exec</code>, high impact, medium confidence</li>
+      <li id="go-sec-sql-string-concat">SQL built by string concatenation &mdash; <code>go-sec-sql-string-concat</code>, high impact, medium confidence</li>
+      <li id="go-sec-weak-hash">Weak hash algorithm (MD5 / SHA-1) &mdash; <code>go-sec-weak-hash</code>, medium impact, low confidence</li>
+      <li id="go-sec-weak-random"><a href="/rules/go-sec-weak-random.html">Predictable random numbers</a> &mdash; <code>go-sec-weak-random</code>, medium impact, low confidence</li>
+      <li id="go-sec-insecure-tls"><a href="/rules/go-sec-insecure-tls.html">TLS certificate validation disabled</a> &mdash; <code>go-sec-insecure-tls</code>, high impact, high confidence</li>
+      <li id="go-sec-world-writable-perm">World-writable file or directory permissions &mdash; <code>go-sec-world-writable-perm</code>, medium impact, high confidence</li>
+      <li id="go-sec-http-serve-no-timeout">HTTP server with no timeouts &mdash; <code>go-sec-http-serve-no-timeout</code>, medium impact, medium confidence</li>
+      <li id="go-empty-error-branch">Error checked, then ignored &mdash; <code>go-empty-error-branch</code>, medium impact, high confidence</li>
+      <li id="go-defer-in-loop"><a href="/rules/go-defer-in-loop.html">defer inside a loop</a> &mdash; <code>go-defer-in-loop</code>, medium impact, high confidence</li>
+      <li id="go-long-function">Very long function &mdash; <code>go-long-function</code>, medium impact, high confidence</li>
+      <li id="go-deep-nesting">Deeply nested code &mdash; <code>go-deep-nesting</code>, medium impact, high confidence</li>
+      <li id="go-complex-function"><a href="/rules/go-complex-function.html">Overly complex function</a> &mdash; <code>go-complex-function</code>, medium impact, high confidence</li>
+      <li id="go-unreviewed-placeholder">Unreviewed placeholder or AI leftover &mdash; <code>go-unreviewed-placeholder</code>, medium impact, medium confidence</li>
+      <li id="go-todo-without-ticket">TODO/FIXME without a ticket &mdash; <code>go-todo-without-ticket</code>, low impact, high confidence</li>
+    </ul>
+
+    <h2 id="php">PHP (19 rules)</h2>
+    <ul>
+      <li id="php-sec-hardcoded-secret">Hardcoded credential &mdash; <code>php-sec-hardcoded-secret</code>, critical impact, medium confidence</li>
+      <li id="php-sec-secret-token">Live-looking API token in the source &mdash; <code>php-sec-secret-token</code>, critical impact, high confidence</li>
+      <li id="php-sec-command-exec">OS command execution &mdash; <code>php-sec-command-exec</code>, high impact, medium confidence</li>
+      <li id="php-sec-eval">Dynamic code execution &mdash; <code>php-sec-eval</code>, high impact, medium confidence</li>
+      <li id="php-sec-sql-string-concat">SQL built by string concatenation &mdash; <code>php-sec-sql-string-concat</code>, high impact, medium confidence</li>
+      <li id="php-sec-unserialize">Unsafe deserialization (unserialize) &mdash; <code>php-sec-unserialize</code>, high impact, medium confidence</li>
+      <li id="php-sec-file-inclusion">Include path built from a variable &mdash; <code>php-sec-file-inclusion</code>, high impact, low confidence</li>
+      <li id="php-sec-weak-hash">Weak hash algorithm (MD5 / SHA-1) &mdash; <code>php-sec-weak-hash</code>, medium impact, low confidence</li>
+      <li id="php-sec-weak-random">Predictable random numbers &mdash; <code>php-sec-weak-random</code>, medium impact, low confidence</li>
+      <li id="php-sec-insecure-tls">TLS certificate validation disabled &mdash; <code>php-sec-insecure-tls</code>, high impact, high confidence</li>
+      <li id="php-sec-world-writable-perm">World-writable file or directory permissions &mdash; <code>php-sec-world-writable-perm</code>, medium impact, high confidence</li>
+      <li id="php-sec-xss-echo"><a href="/rules/php-sec-xss-echo.html">Request data echoed without escaping</a> &mdash; <code>php-sec-xss-echo</code>, high impact, medium confidence</li>
+      <li id="php-empty-catch-block">Empty error handler &mdash; <code>php-empty-catch-block</code>, high impact, high confidence</li>
+      <li id="php-error-suppression">Errors silenced with @ &mdash; <code>php-error-suppression</code>, low impact, high confidence</li>
+      <li id="php-long-function">Very long function &mdash; <code>php-long-function</code>, medium impact, high confidence</li>
+      <li id="php-deep-nesting">Deeply nested code &mdash; <code>php-deep-nesting</code>, medium impact, high confidence</li>
+      <li id="php-complex-function">Overly complex function &mdash; <code>php-complex-function</code>, medium impact, high confidence</li>
+      <li id="php-unreviewed-placeholder">Unreviewed placeholder or AI leftover &mdash; <code>php-unreviewed-placeholder</code>, medium impact, medium confidence</li>
+      <li id="php-todo-without-ticket">TODO/FIXME without a ticket &mdash; <code>php-todo-without-ticket</code>, low impact, high confidence</li>
+    </ul>
+
+    <p>To see which of these fire in your own code, <a href="/">scan a repository</a>.</p>
