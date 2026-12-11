@@ -12,7 +12,7 @@ export function glyphFor(spec: AppSpec): GlyphName {
     case "page": {
       const p = spec.entry?.path ?? "";
       if (spec.entry?.kind === "notfound") return "info";
-      if (p.startsWith("/learn")) return "book";
+      if (p.startsWith("/learn") || p.startsWith("/rules")) return "book";
       if (p.startsWith("/about")) return "info";
       if (p.startsWith("/contact")) return "mail";
       if (p.startsWith("/privacy")) return "lock";
