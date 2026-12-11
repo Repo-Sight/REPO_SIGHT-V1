@@ -1,0 +1,64 @@
+<h1>Deeply nested code in JavaScript</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>Deep nesting usually comes from checking conditions one inside the other. Each level is one more condition the reader has to keep in mind.</p>
+
+    <p><strong>Rule ID:</strong> <code>js-deep-nesting</code> &middot; <strong>Impact:</strong> medium &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> style</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>A file reaches a nesting depth greater than 6 (ifs, loops and blocks inside each other).</p>
+
+    <h2>Why it matters</h2>
+    <p>Each extra level of nesting makes the logic harder to follow and test.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>ship.js</code> before the fix. REPO-SIGHT reports <code>js-deep-nesting</code> on it.</p>
+
+<pre><code>function shippingLabel(order) {
+  if (order) {
+    if (order.paid) {
+      if (order.items.length &gt; 0) {
+        for (const item of order.items) {
+          if (item.inStock) {
+            if (item.weight &gt; 0) {
+              if (order.address) {
+                return "ship " + item.name;
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return "hold";
+}
+
+module.exports = { shippingLabel };</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>function shippingLabel(order) {
+  if (!order || !order.paid || !order.address) return "hold";
+  const item = order.items.find((i) =&gt; i.inStock &amp;&amp; i.weight &gt; 0);
+  return item ? "ship " + item.name : "hold";
+}
+
+module.exports = { shippingLabel };</code></pre>
+
+    <p>The conditions are inverted into one guard clause with an early return, and the loop becomes a find. The result is the same, with one level of nesting.</p>
+
+    <h2>How to fix it</h2>
+    <p>Use early returns, extract helper functions, and flatten conditions.</p>
+
+    <h2>The same problem in other languages</h2>
+    <ul>
+      <li><a href="/rules/#cpp-deep-nesting">C++</a>: Deeply nested code (<code>cpp-deep-nesting</code>)</li>
+      <li><a href="/rules/#py-deep-nesting">Python</a>: Deeply nested code (<code>py-deep-nesting</code>)</li>
+      <li><a href="/rules/#java-deep-nesting">Java</a>: Deeply nested code (<code>java-deep-nesting</code>)</li>
+      <li><a href="/rules/#csharp-deep-nesting">C#</a>: Deeply nested code (<code>csharp-deep-nesting</code>)</li>
+      <li><a href="/rules/#ts-deep-nesting">TypeScript</a>: Deeply nested code (<code>ts-deep-nesting</code>)</li>
+      <li><a href="/rules/#c-
