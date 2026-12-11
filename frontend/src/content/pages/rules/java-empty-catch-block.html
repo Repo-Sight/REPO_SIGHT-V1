@@ -1,1 +1,65 @@
 
+<h1>Empty error handler in Java</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>An empty catch block swallows the failure: the program carries on as if nothing went wrong, and the cause is lost.</p>
+
+    <p><strong>Rule ID:</strong> <code>java-empty-catch-block</code> &middot; <strong>Impact:</strong> high &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> style</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>A catch block does nothing with the caught error.</p>
+
+    <h2>Why it matters</h2>
+    <p>Failures vanish silently, so bugs surface later, far from their cause, and are hard to diagnose.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>Loader.java</code> before the fix. REPO-SIGHT reports <code>java-empty-catch-block</code> on it.</p>
+
+<pre><code>import java.nio.file.Files;
+import java.nio.file.Path;
+
+public class Loader {
+    public String load(Path p) {
+        try {
+            return Files.readString(p);
+        } catch (Exception e) {
+        }
+        return "";
+    }
+}</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>import java.nio.file.Files;
+import java.nio.file.Path;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+
+public class Loader {
+    public String load(Path p) {
+        try {
+            return Files.readString(p);
+        } catch (IOException e) {
+            throw new UncheckedIOException("could not read " + p, e);
+        }
+    }
+}</code></pre>
+
+    <p>The method now says what failed and passes the original exception along. This changes behavior: callers get an exception instead of an empty string. If ignoring the error is deliberate, keep the block but add a comment saying why.</p>
+
+    <h2>How to fix it</h2>
+    <p>Log the error, handle it meaningfully, or re-throw it. If ignoring it is intentional, add a comment saying why.</p>
+
+    <h2>The same problem in other languages</h2>
+    <ul>
+      <li><a href="/rules/#csharp-empty-catch-block">C#</a>: Empty error handler (<code>csharp-empty-catch-block</code>)</li>
+      <li><a href="/rules/#js-empty-catch-block">JavaScript</a>: Empty error handler (<code>js-empty-catch-block</code>)</li>
+      <li><a href="/rules/#ts-empty-catch-block">TypeScript</a>: Empty error handler (<code>ts-empty-catch-block</code>)</li>
+      <li><a href="/rules/#php-empty-catch-block">PHP</a>: Empty error handler (<code>php-empty-catch-block</code>)</li>
+    </ul>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/java-code-analyzer.html">Java analyzer</a>.</p>
