@@ -1,0 +1,164 @@
+[
+  {
+    "ruleId": "py-sec-hardcoded-secret",
+    "file": "settings.py",
+    "lead": "In Python this usually looks like a module-level constant, such as a password, API key or token, assigned a string literal. REPO-SIGHT matches the variable name and the literal.",
+    "before": "DB_PASSWORD = \"correct-horse-battery\"\n\n\ndef connection_url():\n    return \"postgres://app:\" + DB_PASSWORD + \"@db.internal/app\"\n",
+    "after": "import os\n\nDB_PASSWORD = os.environ[\"DB_PASSWORD\"]\n\n\ndef connection_url():\n    return \"postgres://app:\" + DB_PASSWORD + \"@db.internal/app\"\n",
+    "note": "The value now comes from the environment, so it never enters the repository. If the old value was real, rotate it: deleting it from the file does not remove it from git history."
+  },
+  {
+    "ruleId": "js-sec-secret-token",
+    "file": "storage.js",
+    "lead": "This rule matches the shape of a real provider key, here an AWS access key ID, rather than a variable name, so it fires even when the variable has a harmless name. The key in the example is made up.",
+    "before": "const credentials = {\n  accessKeyId: \"AKIAQ4N7XZ2LMV5KT3PB\",\n  region: \"eu-west-1\",\n};\n\nmodule.exports = { credentials };\n",
+    "after": "const credentials = {\n  accessKeyId: process.env.AWS_ACCESS_KEY_ID,\n  region: \"eu-west-1\",\n};\n\nmodule.exports = { credentials };\n",
+    "note": "The key is read from the environment at runtime. Revoke any real key that was ever committed."
+  },
+  {
+    "ruleId": "js-sec-eval",
+    "file": "config.js",
+    "lead": "eval runs a string as code. It is often used to parse a config or JSON-like text, which is the case below.",
+    "before": "function parseConfig(text) {\n  return eval(\"(\" + text + \")\");\n}\n\nmodule.exports = { parseConfig };\n",
+    "after": "function parseConfig(text) {\n  return JSON.parse(text);\n}\n\nmodule.exports = { parseConfig };\n",
+    "note": "JSON.parse reads data without running code, so a hostile string cannot execute anything. The text must now be valid JSON, with quoted keys: eval also accepted JavaScript object literals."
+  },
+  {
+    "ruleId": "py-sec-subprocess-shell-true",
+    "file": "backup.py",
+    "lead": "With shell=True the command is handed to a shell, so any part of the string that came from a user can add commands of its own.",
+    "before": "import subprocess\n\n\ndef archive(folder):\n    subprocess.run(\"tar czf backup.tgz \" + folder, shell=True, check=True)\n",
+    "after": "import subprocess\n\n\ndef archive(folder):\n    subprocess.run([\"tar\", \"czf\", \"backup.tgz\", folder], check=True)\n",
+    "note": "With a list of arguments no shell is involved, so the folder name is passed as one argument and nothing in it is interpreted."
+  },
+  {
+    "ruleId": "js-sec-sql-string-concat",
+    "file": "users.js",
+    "lead": "Joining a value into a SQL string lets the value change the query itself. This is the classic SQL injection pattern.",
+    "before": "function findUser(db, id) {\n  return db.query(\"SELECT * FROM users WHERE id = \" + id);\n}\n\nmodule.exports = { findUser };\n",
+    "after": "function findUser(db, id) {\n  return db.query(\"SELECT * FROM users WHERE id = $1\", [id]);\n}\n\nmodule.exports = { findUser };\n",
+    "note": "The placeholder sends the value separately from the query text. The placeholder style depends on the driver ($1, ? or :name)."
+  },
+  {
+    "ruleId": "java-sec-weak-cipher",
+    "file": "Crypto.java",
+    "lead": "DES has a 56-bit key and can be brute-forced, and ECB mode leaks patterns in the data. The rule matches the algorithm name passed to Cipher.getInstance.",
+    "before": "import javax.crypto.Cipher;\n\npublic class Crypto {\n    public Cipher newCipher() throws Exception {\n        return Cipher.getInstance(\"DES/ECB/PKCS5Padding\");\n    }\n}\n",
+    "after": "import javax.crypto.Cipher;\n\npublic class Crypto {\n    public Cipher newCipher() throws Exception {\n        return Cipher.getInstance(\"AES/GCM/NoPadding\");\n    }\n}\n",
+    "note": "AES in GCM mode encrypts and authenticates. GCM needs a unique random IV for every message, which you supply when you initialise the cipher."
+  },
+  {
+    "ruleId": "py-sec-weak-hash",
+    "file": "checksum.py",
+    "lead": "MD5 and SHA-1 have known collision attacks. The rule matches the call by name, so it also fires on harmless uses such as cache keys.",
+    "before": "import hashlib\n\n\ndef fingerprint(data):\n    return hashlib.md5(data).hexdigest()\n",
+    "after": "import hashlib\n\n\ndef fingerprint(data):\n    return hashlib.sha256(data).hexdigest()\n",
+    "note": "SHA-256 suits integrity checks. To store passwords, use a slow password hash such as bcrypt, scrypt or Argon2, not a plain SHA-256."
+  },
+  {
+    "ruleId": "go-sec-weak-random",
+    "file": "token.go",
+    "lead": "math/rand is predictable: anyone who sees a few outputs can work out the next ones. That is fine for shuffling, not for session tokens, reset links or keys.",
+    "before": "package main\n\nimport (\n\t\"fmt\"\n\t\"math/rand\"\n)\n\nfunc newToken() string {\n\treturn fmt.Sprintf(\"%x\", rand.Int63())\n}\n",
+    "after": "package main\n\nimport (\n\t\"crypto/rand\"\n\t\"encoding/hex\"\n)\n\nfunc newToken() (string, error) {\n\tb := make([]byte, 16)\n\tif _, err := rand.Read(b); err != nil {\n\t\treturn \"\", err\n\t}\n\treturn hex.EncodeToString(b), nil\n}\n",
+    "note": "crypto/rand reads from the operating system's secure random source. It can fail, so the function now returns an error as well as the token."
+  },
+  {
+    "ruleId": "go-sec-insecure-tls",
+    "file": "client.go",
+    "lead": "InsecureSkipVerify turns off certificate checking, so the client accepts any server, including an attacker in the middle. It is often added to get past a self-signed certificate in development and then shipped.",
+    "before": "package main\n\nimport (\n\t\"crypto/tls\"\n\t\"net/http\"\n)\n\nfunc newClient() *http.Client {\n\treturn &http.Client{\n\t\tTransport: &http.Transport{\n\t\t\tTLSClientConfig: &tls.Config{InsecureSkipVerify: true},\n\t\t},\n\t}\n}\n",
+    "after": "package main\n\nimport (\n\t\"crypto/tls\"\n\t\"net/http\"\n)\n\nfunc newClient() *http.Client {\n\treturn &http.Client{\n\t\tTransport: &http.Transport{\n\t\t\tTLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12},\n\t\t},\n\t}\n}\n",
+    "note": "The client verifies certificates again, and MinVersion rules out old TLS versions. For a private certificate authority, add it to RootCAs instead of skipping verification."
+  },
+  {
+    "ruleId": "py-sec-yaml-unsafe-load",
+    "file": "loader.py",
+    "lead": "yaml.load can build arbitrary Python objects from YAML, which can run code when the file is untrusted. The rule fires when no Loader argument is given.",
+    "before": "import yaml\n\n\ndef read_config(path):\n    with open(path) as f:\n        return yaml.load(f)\n",
+    "after": "import yaml\n\n\ndef read_config(path):\n    with open(path) as f:\n        return yaml.safe_load(f)\n",
+    "note": "safe_load only builds plain data types: dicts, lists, strings and numbers.",
+    "limit": "The check looks only for a Loader argument, not for which loader it is. yaml.load(f, Loader=yaml.Loader) is not flagged, although it is just as unsafe, so prefer safe_load everywhere.",
+    "notFlagged": "import yaml\n\n\ndef read_config(path):\n    with open(path) as f:\n        return yaml.load(f, Loader=yaml.Loader)\n"
+  },
+  {
+    "ruleId": "c-sec-unsafe-buffer-fn",
+    "file": "greet.c",
+    "lead": "strcpy copies until it finds a terminating zero and never checks the size of the destination, so a long input overflows the buffer. This is a classic memory-safety bug.",
+    "before": "#include <stdio.h>\n#include <string.h>\n\nvoid greet(const char *name) {\n    char buf[16];\n    strcpy(buf, name);\n    printf(\"Hello, %s\\n\", buf);\n}\n",
+    "after": "#include <stdio.h>\n\nvoid greet(const char *name) {\n    char buf[16];\n    snprintf(buf, sizeof buf, \"%s\", name);\n    printf(\"Hello, %s\\n\", buf);\n}\n",
+    "note": "snprintf never writes more than the size you give it and always terminates the string. Check its return value if you need to detect truncation."
+  },
+  {
+    "ruleId": "py-bare-except",
+    "file": "reader.py",
+    "lead": "A bare except also catches KeyboardInterrupt and SystemExit, so Ctrl+C and sys.exit() can be swallowed, and real bugs hide behind a silent fallback.",
+    "before": "def read_number(text):\n    try:\n        return int(text)\n    except:\n        return 0\n",
+    "after": "def read_number(text):\n    try:\n        return int(text)\n    except ValueError:\n        return 0\n",
+    "note": "Only the expected error is handled; anything else still surfaces."
+  },
+  {
+    "ruleId": "py-mutable-default-arg",
+    "file": "cart.py",
+    "lead": "A default value is created once, when the function is defined, not on each call. A list or dict default is therefore shared by every call that leaves the argument out.",
+    "before": "def add_item(item, cart=[]):\n    cart.append(item)\n    return cart\n",
+    "after": "def add_item(item, cart=None):\n    if cart is None:\n        cart = []\n    cart.append(item)\n    return cart\n",
+    "note": "None is a safe placeholder. The list is created inside the function, so each call gets its own."
+  },
+  {
+    "ruleId": "java-empty-catch-block",
+    "file": "Loader.java",
+    "lead": "An empty catch block swallows the failure: the program carries on as if nothing went wrong, and the cause is lost.",
+    "before": "import java.nio.file.Files;\nimport java.nio.file.Path;\n\npublic class Loader {\n    public String load(Path p) {\n        try {\n            return Files.readString(p);\n        } catch (Exception e) {\n        }\n        return \"\";\n    }\n}\n",
+    "after": "import java.nio.file.Files;\nimport java.nio.file.Path;\nimport java.io.IOException;\nimport java.io.UncheckedIOException;\n\npublic class Loader {\n    public String load(Path p) {\n        try {\n            return Files.readString(p);\n        } catch (IOException e) {\n            throw new UncheckedIOException(\"could not read \" + p, e);\n        }\n    }\n}\n",
+    "note": "The method now says what failed and passes the original exception along. This changes behavior: callers get an exception instead of an empty string. If ignoring the error is deliberate, keep the block but add a comment saying why."
+  },
+  {
+    "ruleId": "js-deep-nesting",
+    "file": "ship.js",
+    "lead": "Deep nesting usually comes from checking conditions one inside the other. Each level is one more condition the reader has to keep in mind.",
+    "before": "function shippingLabel(order) {\n  if (order) {\n    if (order.paid) {\n      if (order.items.length > 0) {\n        for (const item of order.items) {\n          if (item.inStock) {\n            if (item.weight > 0) {\n              if (order.address) {\n                return \"ship \" + item.name;\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n  return \"hold\";\n}\n\nmodule.exports = { shippingLabel };\n",
+    "after": "function shippingLabel(order) {\n  if (!order || !order.paid || !order.address) return \"hold\";\n  const item = order.items.find((i) => i.inStock && i.weight > 0);\n  return item ? \"ship \" + item.name : \"hold\";\n}\n\nmodule.exports = { shippingLabel };\n",
+    "note": "The conditions are inverted into one guard clause with an early return, and the loop becomes a find. The result is the same, with one level of nesting."
+  },
+  {
+    "ruleId": "go-complex-function",
+    "file": "grade.go",
+    "lead": "Every if, else if, loop, case and && or || adds a path through the function. Past a limit of ten paths it gets hard to test and to change safely.",
+    "before": "package main\n\nfunc grade(score int, late bool, bonus bool) string {\n\tif score >= 95 {\n\t\treturn \"A+\"\n\t} else if score >= 90 {\n\t\treturn \"A\"\n\t} else if score >= 85 {\n\t\treturn \"B+\"\n\t} else if score >= 80 {\n\t\treturn \"B\"\n\t} else if score >= 75 {\n\t\treturn \"C+\"\n\t} else if score >= 70 {\n\t\treturn \"C\"\n\t} else if score >= 60 {\n\t\treturn \"D\"\n\t}\n\tif late && score >= 50 {\n\t\treturn \"D-\"\n\t}\n\tif bonus && score >= 40 {\n\t\treturn \"E+\"\n\t}\n\treturn \"F\"\n}\n",
+    "after": "package main\n\ntype band struct {\n\tmin   int\n\tlabel string\n}\n\nvar bands = []band{\n\t{95, \"A+\"}, {90, \"A\"}, {85, \"B+\"}, {80, \"B\"},\n\t{75, \"C+\"}, {70, \"C\"}, {60, \"D\"},\n}\n\nfunc grade(score int, late bool, bonus bool) string {\n\tfor _, b := range bands {\n\t\tif score >= b.min {\n\t\t\treturn b.label\n\t\t}\n\t}\n\treturn fallbackGrade(score, late, bonus)\n}\n\nfunc fallbackGrade(score int, late bool, bonus bool) string {\n\tif late && score >= 50 {\n\t\treturn \"D-\"\n\t}\n\tif bonus && score >= 40 {\n\t\treturn \"E+\"\n\t}\n\treturn \"F\"\n}\n",
+    "note": "The grade bands became data in a table, so adding a band is a one-line change, and the leftover rules moved into a second small function. Both versions return the same grades for the same input; check that with tests before you refactor your own code."
+  },
+  {
+    "ruleId": "cpp-raw-new-delete",
+    "file": "buffer.cpp",
+    "lead": "With new and delete, every allocation must be matched by exactly one delete on every path, including early returns and exceptions. A missed delete leaks memory, and a double delete is undefined behavior.",
+    "before": "void fill() {\n    int* data = new int[64];\n    for (int i = 0; i < 64; i++) {\n        data[i] = i;\n    }\n    delete[] data;\n}\n",
+    "after": "#include <vector>\n\nvoid fill() {\n    std::vector<int> data(64);\n    for (int i = 0; i < 64; i++) {\n        data[i] = i;\n    }\n}\n",
+    "note": "std::vector owns the memory and frees it when it goes out of scope. For a single object, use std::make_unique."
+  },
+  {
+    "ruleId": "csharp-async-void",
+    "file": "Saver.cs",
+    "lead": "An async void method cannot be awaited, and an exception thrown inside it cannot be caught by the caller. It can crash the process.",
+    "before": "using System.Threading.Tasks;\n\npublic class Saver {\n    public async void Save(string text) {\n        await Task.Delay(10);\n    }\n}\n",
+    "after": "using System.Threading.Tasks;\n\npublic class Saver {\n    public async Task SaveAsync(string text) {\n        await Task.Delay(10);\n    }\n}\n",
+    "note": "Returning Task lets callers await the method and handle its errors. Keep async void only for event handlers, which must return void. The Async suffix is the usual naming convention."
+  },
+  {
+    "ruleId": "go-defer-in-loop",
+    "file": "files.go",
+    "lead": "defer runs when the surrounding function returns, not at the end of each loop pass. Deferred calls pile up, so every file stays open until the whole function finishes.",
+    "before": "package main\n\nimport \"os\"\n\nfunc readAll(paths []string) {\n\tfor _, p := range paths {\n\t\tf, err := os.Open(p)\n\t\tif err != nil {\n\t\t\tcontinue\n\t\t}\n\t\tdefer f.Close()\n\t\t_ = f\n\t}\n}\n",
+    "after": "package main\n\nimport \"os\"\n\nfunc readOne(p string) {\n\tf, err := os.Open(p)\n\tif err != nil {\n\t\treturn\n\t}\n\tdefer f.Close()\n}\n\nfunc readAll(paths []string) {\n\tfor _, p := range paths {\n\t\treadOne(p)\n\t}\n}\n",
+    "note": "The loop body moved into its own function, so each file is closed when that function returns, at the end of every pass."
+  },
+  {
+    "ruleId": "php-sec-xss-echo",
+    "file": "hello.php",
+    "lead": "Echoing request data straight into the page lets an attacker inject HTML or script into what other users see. This is cross-site scripting.",
+    "before": "<?php\necho \"Hello, \" . $_GET['name'];\n",
+    "after": "<?php\necho \"Hello, \" . htmlspecialchars($_GET['name'], ENT_QUOTES, 'UTF-8');\n",
+    "note": "htmlspecialchars turns <, >, & and quotes into harmless entities. Escape for the place the value lands: an HTML body, an attribute, a URL and JavaScript each need different handling."
+  }
+]
