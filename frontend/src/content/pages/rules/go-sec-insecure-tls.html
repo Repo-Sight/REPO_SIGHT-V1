@@ -1,0 +1,63 @@
+<h1>TLS certificate validation disabled in Go</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>InsecureSkipVerify turns off certificate checking, so the client accepts any server, including an attacker in the middle. It is often added to get past a self-signed certificate in development and then shipped.</p>
+
+    <p><strong>Rule ID:</strong> <code>go-sec-insecure-tls</code> &middot; <strong>Impact:</strong> high &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> security</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>The code sets InsecureSkipVerify to true, so HTTPS certificates are not verified.</p>
+
+    <h2>Why it matters</h2>
+    <p>Connections can be intercepted or altered by a man-in-the-middle with no warning.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>client.go</code> before the fix. REPO-SIGHT reports <code>go-sec-insecure-tls</code> on it.</p>
+
+<pre><code>package main
+
+import (
+	"crypto/tls"
+	"net/http"
+)
+
+func newClient() *http.Client {
+	return &amp;http.Client{
+		Transport: &amp;http.Transport{
+			TLSClientConfig: &amp;tls.Config{InsecureSkipVerify: true},
+		},
+	}
+}</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>package main
+
+import (
+	"crypto/tls"
+	"net/http"
+)
+
+func newClient() *http.Client {
+	return &amp;http.Client{
+		Transport: &amp;http.Transport{
+			TLSClientConfig: &amp;tls.Config{MinVersion: tls.VersionTLS12},
+		},
+	}
+}</code></pre>
+
+    <p>The client verifies certificates again, and MinVersion rules out old TLS versions. For a private certificate authority, add it to RootCAs instead of skipping verification.</p>
+
+    <h2>How to fix it</h2>
+    <p>Remove InsecureSkipVerify and trust the right CA instead (set RootCAs in tls.Config).</p>
+
+    <h2>The same problem in other languages</h2>
+    <ul>
+      <li><a href="/rules/#php-sec-insecure-tls">PHP</a>: TLS certificate validation disabled (<code>php-sec-insecure-tls</code>)</li>
+    </ul>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/go-code-analyzer.html">Go analyzer</a>.</p>
