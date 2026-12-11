@@ -1,0 +1,44 @@
+<h1>async void method in C#</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>An async void method cannot be awaited, and an exception thrown inside it cannot be caught by the caller. It can crash the process.</p>
+
+    <p><strong>Rule ID:</strong> <code>csharp-async-void</code> &middot; <strong>Impact:</strong> medium &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> style</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>An 'async void' method cannot be awaited by its caller.</p>
+
+    <h2>Why it matters</h2>
+    <p>An exception thrown inside it cannot be caught by the caller and can crash the whole process.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>Saver.cs</code> before the fix. REPO-SIGHT reports <code>csharp-async-void</code> on it.</p>
+
+<pre><code>using System.Threading.Tasks;
+
+public class Saver {
+    public async void Save(string text) {
+        await Task.Delay(10);
+    }
+}</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>using System.Threading.Tasks;
+
+public class Saver {
+    public async Task SaveAsync(string text) {
+        await Task.Delay(10);
+    }
+}</code></pre>
+
+    <p>Returning Task lets callers await the method and handle its errors. Keep async void only for event handlers, which must return void. The Async suffix is the usual naming convention.</p>
+
+    <h2>How to fix it</h2>
+    <p>Return 'async Task' instead. Keep 'async void' only for event handlers.</p>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/csharp-code-analyzer.html">C# analyzer</a>.</p>
