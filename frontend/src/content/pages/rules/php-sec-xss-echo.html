@@ -1,0 +1,37 @@
+<h1>Request data echoed without escaping in PHP</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>Echoing request data straight into the page lets an attacker inject HTML or script into what other users see. This is cross-site scripting.</p>
+
+    <p><strong>Rule ID:</strong> <code>php-sec-xss-echo</code> &middot; <strong>Impact:</strong> high &middot; <strong>Confidence:</strong> medium &middot; <strong>Type:</strong> security</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>The code outputs $_GET, $_POST, $_REQUEST or $_COOKIE directly with echo or print without escaping.</p>
+
+    <h2>Why it matters</h2>
+    <p>Unescaped user input rendered in HTML lets an attacker inject scripts that run in other users' browsers (cross-site scripting / XSS).</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>hello.php</code> before the fix. REPO-SIGHT reports <code>php-sec-xss-echo</code> on it.</p>
+
+<pre><code>&lt;?php
+echo "Hello, " . $_GET['name'];</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>&lt;?php
+echo "Hello, " . htmlspecialchars($_GET['name'], ENT_QUOTES, 'UTF-8');</code></pre>
+
+    <p>htmlspecialchars turns &lt;, &gt;, &amp; and quotes into harmless entities. Escape for the place the value lands: an HTML body, an attribute, a URL and JavaScript each need different handling.</p>
+
+    <h2>How to fix it</h2>
+    <p>Escape output with htmlspecialchars($value, ENT_QUOTES, 'UTF-8') or use a templating engine that escapes by default.</p>
+
+    <h2>Limits of this check</h2>
+    <p>Only applies to HTML output; JSON or plain-text responses with the right Content-Type header are not affected.</p>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/php-code-analyzer.html">PHP analyzer</a>.</p>
