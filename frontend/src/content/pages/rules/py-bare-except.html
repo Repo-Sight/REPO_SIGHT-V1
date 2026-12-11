@@ -1,0 +1,40 @@
+<h1>Bare except clause in Python</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>A bare except also catches KeyboardInterrupt and SystemExit, so Ctrl+C and sys.exit() can be swallowed, and real bugs hide behind a silent fallback.</p>
+
+    <p><strong>Rule ID:</strong> <code>py-bare-except</code> &middot; <strong>Impact:</strong> medium &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> style</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>An 'except:' clause with no exception type specified.</p>
+
+    <h2>Why it matters</h2>
+    <p>It catches everything, including KeyboardInterrupt and SystemExit, hiding real bugs and making the program hard to stop.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>reader.py</code> before the fix. REPO-SIGHT reports <code>py-bare-except</code> on it.</p>
+
+<pre><code>def read_number(text):
+    try:
+        return int(text)
+    except:
+        return 0</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>def read_number(text):
+    try:
+        return int(text)
+    except ValueError:
+        return 0</code></pre>
+
+    <p>Only the expected error is handled; anything else still surfaces.</p>
+
+    <h2>How to fix it</h2>
+    <p>Catch the specific exception you expect (or at minimum 'except Exception:').</p>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/python-code-analyzer.html">Python analyzer</a>.</p>
