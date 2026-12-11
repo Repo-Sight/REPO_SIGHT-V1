@@ -1,0 +1,55 @@
+<h1>Weak hash algorithm (MD5 / SHA-1) in Python</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>MD5 and SHA-1 are broken for cryptographic use: collisions can be produced deliberately. They are still common for checksums and cache keys, which is why the confidence is low.</p>
+
+    <p><strong>Rule ID:</strong> <code>py-sec-weak-hash</code> &middot; <strong>Impact:</strong> medium &middot; <strong>Confidence:</strong> low &middot; <strong>Type:</strong> security</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>The code uses MD5 or SHA-1 (such as hashlib.md5 or hashlib.sha1).</p>
+
+    <h2>Why it matters</h2>
+    <p>Both algorithms have practical collision attacks, so they cannot be relied on for integrity checks, signatures or password storage.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>digest.py</code> before the fix. REPO-SIGHT reports <code>py-sec-weak-hash</code> on it.</p>
+
+<pre><code>import hashlib
+
+
+def fingerprint(data):
+    return hashlib.md5(data).hexdigest()</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>import hashlib
+
+
+def fingerprint(data):
+    return hashlib.sha256(data).hexdigest()</code></pre>
+
+    <p>SHA-256 is a drop-in replacement for integrity digests. For passwords, do not use a plain hash at all: use a password-hashing function such as Argon2, bcrypt or scrypt.</p>
+
+    <h2>How to fix it</h2>
+    <p>Use SHA-256 or SHA-3 for general hashing, and Argon2, bcrypt or scrypt for passwords.</p>
+
+    <h2>Limits of this check</h2>
+    <p>Non-security uses such as cache keys, ETags or compatibility with an external format are fine; the analyser cannot tell what the digest is used for.</p>
+
+    <h2>The same problem in other languages</h2>
+    <ul>
+      <li><a href="/rules/#cpp-sec-weak-hash">C++</a>: Weak hash algorithm (MD5 / SHA-1) (<code>cpp-sec-weak-hash</code>)</li>
+      <li><a href="/rules/#java-sec-weak-hash">Java</a>: Weak hash algorithm (MD5 / SHA-1) (<code>java-sec-weak-hash</code>)</li>
+      <li><a href="/rules/#csharp-sec-weak-hash">C#</a>: Weak hash algorithm (MD5 / SHA-1) (<code>csharp-sec-weak-hash</code>)</li>
+      <li><a href="/rules/#js-sec-weak-hash">JavaScript</a>: Weak hash algorithm (MD5 / SHA-1) (<code>js-sec-weak-hash</code>)</li>
+      <li><a href="/rules/#ts-sec-weak-hash">TypeScript</a>: Weak hash algorithm (MD5 / SHA-1) (<code>ts-sec-weak-hash</code>)</li>
+      <li><a href="/rules/#c-sec-weak-hash">C</a>: Weak hash algorithm (MD5 / SHA-1) (<code>c-sec-weak-hash</code>)</li>
+      <li><a href="/rules/#go-sec-weak-hash">Go</a>: Weak hash algorithm (MD5 / SHA-1) (<code>go-sec-weak-hash</code>)</li>
+      <li><a href="/rules/#php-sec-weak-hash">PHP</a>: Weak hash algorithm (MD5 / SHA-1) (<code>php-sec-weak-hash</code>)</li>
+    </ul>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/python-code-analyzer.html">Python analyzer</a>.</p>
