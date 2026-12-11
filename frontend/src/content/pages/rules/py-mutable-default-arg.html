@@ -1,0 +1,38 @@
+<h1>Mutable default argument in Python</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>A default value is created once, when the function is defined, not on each call. A list or dict default is therefore shared by every call that leaves the argument out.</p>
+
+    <p><strong>Rule ID:</strong> <code>py-mutable-default-arg</code> &middot; <strong>Impact:</strong> medium &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> style</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>A function uses a mutable object (such as a list, dict or set) as a default parameter value.</p>
+
+    <h2>Why it matters</h2>
+    <p>Python evaluates default arguments once when the function is defined, so changes made in one call leak into later calls.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>cart.py</code> before the fix. REPO-SIGHT reports <code>py-mutable-default-arg</code> on it.</p>
+
+<pre><code>def add_item(item, cart=[]):
+    cart.append(item)
+    return cart</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>def add_item(item, cart=None):
+    if cart is None:
+        cart = []
+    cart.append(item)
+    return cart</code></pre>
+
+    <p>None is a safe placeholder. The list is created inside the function, so each call gets its own.</p>
+
+    <h2>How to fix it</h2>
+    <p>Default the parameter to None and create a fresh list, dict or set inside the function body.</p>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/python-code-analyzer.html">Python analyzer</a>.</p>
