@@ -1,0 +1,49 @@
+<h1>Dynamic code execution in JavaScript</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>eval runs a string as code. It is often used to parse a config or JSON-like text, which is the case below.</p>
+
+    <p><strong>Rule ID:</strong> <code>js-sec-eval</code> &middot; <strong>Impact:</strong> high &middot; <strong>Confidence:</strong> medium &middot; <strong>Type:</strong> security</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>The code calls eval() or new Function() to run a string as JavaScript.</p>
+
+    <h2>Why it matters</h2>
+    <p>If any part of the string comes from outside input, an attacker can run arbitrary code.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>config.js</code> before the fix. REPO-SIGHT reports <code>js-sec-eval</code> on it.</p>
+
+<pre><code>function parseConfig(text) {
+  return eval("(" + text + ")");
+}
+
+module.exports = { parseConfig };</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>function parseConfig(text) {
+  return JSON.parse(text);
+}
+
+module.exports = { parseConfig };</code></pre>
+
+    <p>JSON.parse reads data without running code, so a hostile string cannot execute anything. The text must now be valid JSON, with quoted keys: eval also accepted JavaScript object literals.</p>
+
+    <h2>How to fix it</h2>
+    <p>Use JSON.parse for data, or a lookup table instead of evaluating strings as code.</p>
+
+    <h2>Limits of this check</h2>
+    <p>Safe only when the string is completely fixed and never includes external input.</p>
+
+    <h2>The same problem in other languages</h2>
+    <ul>
+      <li><a href="/rules/#ts-sec-eval">TypeScript</a>: Dynamic code execution (<code>ts-sec-eval</code>)</li>
+      <li><a href="/rules/#php-sec-eval">PHP</a>: Dynamic code execution (<code>php-sec-eval</code>)</li>
+    </ul>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/javascript-code-analyzer.html">JavaScript analyzer</a>.</p>
