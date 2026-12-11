@@ -1,0 +1,52 @@
+<h1>SQL built by string concatenation in JavaScript</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>Joining a value into a SQL string lets the value change the query itself. This is the classic SQL injection pattern.</p>
+
+    <p><strong>Rule ID:</strong> <code>js-sec-sql-string-concat</code> &middot; <strong>Impact:</strong> high &middot; <strong>Confidence:</strong> medium &middot; <strong>Type:</strong> security</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>A SQL query string is built by concatenating or interpolating variables directly into the query text.</p>
+
+    <h2>Why it matters</h2>
+    <p>If any concatenated value comes from user input, an attacker can alter the query to read, modify or delete data (SQL injection).</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>users.js</code> before the fix. REPO-SIGHT reports <code>js-sec-sql-string-concat</code> on it.</p>
+
+<pre><code>function findUser(db, id) {
+  return db.query("SELECT * FROM users WHERE id = " + id);
+}
+
+module.exports = { findUser };</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>function findUser(db, id) {
+  return db.query("SELECT * FROM users WHERE id = $1", [id]);
+}
+
+module.exports = { findUser };</code></pre>
+
+    <p>The placeholder sends the value separately from the query text. The placeholder style depends on the driver ($1, ? or :name).</p>
+
+    <h2>How to fix it</h2>
+    <p>Use parameterized queries or prepared statements so values are bound separately from the SQL statement.</p>
+
+    <h2>Limits of this check</h2>
+    <p>Safe if every concatenated piece is a hardcoded constant or comes from a strict allowlist.</p>
+
+    <h2>The same problem in other languages</h2>
+    <ul>
+      <li><a href="/rules/#java-sec-sql-string-concat">Java</a>: SQL built by string concatenation (<code>java-sec-sql-string-concat</code>)</li>
+      <li><a href="/rules/#csharp-sec-sql-string-concat">C#</a>: SQL built by string concatenation (<code>csharp-sec-sql-string-concat</code>)</li>
+      <li><a href="/rules/#ts-sec-sql-string-concat">TypeScript</a>: SQL built by string concatenation (<code>ts-sec-sql-string-concat</code>)</li>
+      <li><a href="/rules/#go-sec-sql-string-concat">Go</a>: SQL built by string concatenation (<code>go-sec-sql-string-concat</code>)</li>
+      <li><a href="/rules/#php-sec-sql-string-concat">PHP</a>: SQL built by string concatenation (<code>php-sec-sql-string-concat</code>)</li>
+    </ul>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/javascript-code-analyzer.html">JavaScript analyzer</a>.</p>
