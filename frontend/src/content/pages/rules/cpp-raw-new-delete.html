@@ -1,0 +1,45 @@
+<h1>Manual new/delete in C++</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>With new and delete, every allocation must be matched by exactly one delete on every path, including early returns and exceptions. A missed delete leaks memory, and a double delete is undefined behavior.</p>
+
+    <p><strong>Rule ID:</strong> <code>cpp-raw-new-delete</code> &middot; <strong>Impact:</strong> medium &middot; <strong>Confidence:</strong> medium &middot; <strong>Type:</strong> style</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>The code uses raw new or delete instead of a smart pointer or container.</p>
+
+    <h2>Why it matters</h2>
+    <p>Forgetting a delete leaks memory; deleting twice or on an early return causes crashes.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>buffer.cpp</code> before the fix. REPO-SIGHT reports <code>cpp-raw-new-delete</code> on it.</p>
+
+<pre><code>void fill() {
+    int* data = new int[64];
+    for (int i = 0; i &lt; 64; i++) {
+        data[i] = i;
+    }
+    delete[] data;
+}</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>#include &lt;vector&gt;
+
+void fill() {
+    std::vector&lt;int&gt; data(64);
+    for (int i = 0; i &lt; 64; i++) {
+        data[i] = i;
+    }
+}</code></pre>
+
+    <p>std::vector owns the memory and frees it when it goes out of scope. For a single object, use std::make_unique.</p>
+
+    <h2>How to fix it</h2>
+    <p>Use std::make_unique / std::make_shared or an RAII container such as std::vector.</p>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/cpp-code-analyzer.html">C++ analyzer</a>.</p>
