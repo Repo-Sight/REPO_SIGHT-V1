@@ -45,6 +45,7 @@ export const FOOTER_COLUMNS: { title: string; links: { href: string; label: stri
     title: "Resources",
     links: [
       { href: "/learn/", label: "Browse all articles" },
+      { href: "/rules/", label: "Rule reference" },
       { href: "/learn/what-is-static-analysis.html", label: "What is static analysis?" },
       { href: "/learn/cyclomatic-complexity-explained.html", label: "Cyclomatic complexity" },
       { href: "/learn/reading-a-code-health-score.html", label: "Reading a health score" },
