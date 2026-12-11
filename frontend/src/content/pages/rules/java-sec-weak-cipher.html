@@ -1,0 +1,49 @@
+<h1>Broken encryption algorithm in Java</h1>
+
+    <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
+
+    <p>DES has a 56-bit key and can be brute-forced, and ECB mode leaks patterns in the data. The rule matches the algorithm name passed to Cipher.getInstance.</p>
+
+    <p><strong>Rule ID:</strong> <code>java-sec-weak-cipher</code> &middot; <strong>Impact:</strong> high &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> security</p>
+
+    <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
+
+    <h2>What REPO-SIGHT flags</h2>
+    <p>The code selects a deprecated cipher (such as DES).</p>
+
+    <h2>Why it matters</h2>
+    <p>These ciphers can be brute-forced with modest resources, so data encrypted with them is not really protected.</p>
+
+    <h2>Before and after</h2>
+
+    <p>This is <code>Crypto.java</code> before the fix. REPO-SIGHT reports <code>java-sec-weak-cipher</code> on it.</p>
+
+<pre><code>import javax.crypto.Cipher;
+
+public class Crypto {
+    public Cipher newCipher() throws Exception {
+        return Cipher.getInstance("DES/ECB/PKCS5Padding");
+    }
+}</code></pre>
+
+    <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
+
+<pre><code>import javax.crypto.Cipher;
+
+public class Crypto {
+    public Cipher newCipher() throws Exception {
+        return Cipher.getInstance("AES/GCM/NoPadding");
+    }
+}</code></pre>
+
+    <p>AES in GCM mode encrypts and authenticates. GCM needs a unique random IV for every message, which you supply when you initialise the cipher.</p>
+
+    <h2>How to fix it</h2>
+    <p>Use AES/GCM/NoPadding with a random IV instead of DES.</p>
+
+    <h2>The same problem in other languages</h2>
+    <ul>
+      <li><a href="/rules/#csharp-sec-weak-cipher">C#</a>: Broken encryption algorithm (<code>csharp-sec-weak-cipher</code>)</li>
+    </ul>
+
+    <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/java-code-analyzer.html">Java analyzer</a>.</p>
