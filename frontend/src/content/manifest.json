@@ -649,6 +649,17 @@
     "robots": "index, follow"
   },
   {
+    "path": "/learn/code-health-30-c-go-php-projects.html",
+    "file": "learn/code-health-30-c-go-php-projects.html",
+    "kind": "legal",
+    "title": "Code Health in 30 Open-Source C, Go and PHP Projects | REPO-SIGHT",
+    "description": "We scanned 10 projects each in C, Go and PHP: median health score 89 for PHP, 83 for Go, 80 for C. C is the most tangled per function; PHP leads on comments.",
+    "canonical": "https://www.repo-sight.com/learn/code-health-30-c-go-php-projects.html",
+    "ogTitle": "Code Health in 30 Open-Source C, Go and PHP Projects | REPO-SIGHT",
+    "ogDescription": "We scanned 10 projects each in C, Go and PHP: median health score 89 for PHP, 83 for Go, 80 for C. C is the most tangled per function; PHP leads on comments.",
+    "robots": "index, follow"
+  },
+  {
     "path": "/learn/todo-comments-vs-repository-age.html",
     "file": "learn/todo-comments-vs-repository-age.html",
     "kind": "legal",
