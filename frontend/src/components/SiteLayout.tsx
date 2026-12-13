@@ -21,6 +21,7 @@ import {
   type Rect,
 } from "../lib/windows";
 import { AuthProvider } from "./AuthProvider";
+import { trackProFromUrl } from "../lib/events";
 import { ConsentAndCta } from "./ConsentAndCta";
 import { ContextMenu } from "./ContextMenu";
 import { Desktop } from "./DesktopIcons";
@@ -32,14 +33,14 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 const TYPING = /^(INPUT|TEXTAREA|SELECT)$/;
 
 /**
- * The desktop. A small window manager: every page is an app that opens in its own
- * window (drag, resize, minimise, maximise, close, snap), with a taskbar, a start
- * menu and right-click menus around it.
+- The desktop. A small window manager: every page is an app that opens in its own
+- window (drag, resize, minimise, maximise, close, snap), with a taskbar, a start
+- menu and right-click menus around it.
  *
- * Routing still owns the URL. The address bar always shows the focused window's
- * page, opening a link opens (or focuses) that page's window, and back/forward
- * move between them. The first render is always "the window for this URL, open,
- * default size, idle", which is exactly what is prerendered into each static page.
+- Routing still owns the URL. The address bar always shows the focused window's
+- page, opening a link opens (or focuses) that page's window, and back/forward
+- move between them. The first render is always "the window for this URL, open,
+- default size, idle", which is exactly what is prerendered into each static page.
  */
 export function SiteLayout() {
   const { pathname, search, hash } = useLocation();
@@ -62,12 +63,16 @@ export function SiteLayout() {
   /** A location we navigated to ourselves (e.g. "/" after the last window closed): the URL sync must not reopen a window for it. */
   const skipSync = useRef<string | null>(null);
   /** The window id `open()` just pushed a URL for. The router applies a navigation asynchronously, so until it lands the
-   *  focus -> address-bar effect must not "correct" the old URL (that would replace the entry that was just pushed). */
+-  focus -> address-bar effect must not "correct" the old URL (that would replace the entry that was just pushed). */
   const pendingNav = useRef<string | null>(null);
   const closing = useRef(new Set<string>());
 
   const focused = topWin(state.wins);
   const focusedId = focused?.spec.id ?? null;
+
+  useEffect(() => {
+    trackProFromUrl();
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
