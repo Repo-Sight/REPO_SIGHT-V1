@@ -11,6 +11,7 @@ import { RescanButton } from "./RescanButton";
 import { TrendPanel } from "./TrendPanel";
 import { BaselinePanel } from "./BaselinePanel";
 import { WatchPanel } from "./WatchPanel";
+import { ProInterest } from "./ProInterest";
 import { trackBadgeCopied } from "../lib/events";
 import { buildFindingPrompt, buildGroupPrompt } from "../lib/fixPrompt";
 import {
@@ -311,6 +312,7 @@ function OverviewTab({ report }: { report: ScanReport }) {
       <TrendPanel report={report} />
       <BaselinePanel report={report} />
       <WatchPanel report={report} />
+      <ProInterest />
       <FixNowCard report={report} />
       <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
         <div className={`${card} flex items-center gap-4 p-4`}>
