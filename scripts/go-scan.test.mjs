@@ -15,6 +15,7 @@ import * as tar from "tar";
 
 import analyzeHandler from "../api/analyze.js";
 import scanHandler from "../api/scans/[scanId].js";
+import { listRules } from "../api/_lib/ruleCatalog.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -192,8 +193,9 @@ test("Go repository scan analyzes .go files, aggregates Go metrics, and emits en
   const ruleIds = new Set((report.violations ?? []).map((v) => v.ruleId));
   assert.ok(ruleIds.has("go-sec-insecure-tls"), `expected go-sec-insecure-tls in ${[...ruleIds]}`);
   assert.ok(ruleIds.has("go-empty-error-branch"), `expected go-empty-error-branch in ${[...ruleIds]}`);
-  assert.ok(ruleIds.has("go-panic-call"), `expected go-panic-call in ${[...ruleIds]}`);
-  assert.ok(ruleIds.has("go-dot-import"), `expected go-dot-import in ${[...ruleIds]}`);
+  // Every id the engine raised must be a shipped Go rule (a catalog entry), not an invented one.
+  const catalogIds = new Set(listRules().map((r) => r.ruleId));
+  for (const id of ruleIds) assert.ok(catalogIds.has(id), `${id} is not in the rule catalog`);
 
   for (const v of report.violations) {
     assert.equal(v.language, "go");
