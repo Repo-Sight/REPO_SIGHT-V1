@@ -65,11 +65,11 @@ const round1 = (n) => Math.round(n * 10) / 10;
 // ---- pure rules ----------------------------------------------------------------------------------
 
 /**
- * One watch against the score a fresh rescan just produced.
- *   watch   { ref_score, ref_grade, ref_engine }
- *   current { score, grade, engine }
- * -> { alert: null | { fromScore, fromGrade, toScore, toGrade }, refUpdate: null | { ref_score, ref_grade, ref_engine } }
- * `refUpdate` for an alert must be applied only after the alert was sent (see runDigestTick).
+- One watch against the score a fresh rescan just produced.
+-   watch   { ref_score, ref_grade, ref_engine }
+-   current { score, grade, engine }
+- -> { alert: null | { fromScore, fromGrade, toScore, toGrade }, refUpdate: null | { ref_score, ref_grade, ref_engine } }
+- `refUpdate` for an alert must be applied only after the alert was sent (see runDigestTick).
  */
 export function evaluateWatch(watch, current) {
   const next = { ref_score: current.score, ref_grade: current.grade, ref_engine: current.engine };
@@ -91,9 +91,9 @@ export function evaluateWatch(watch, current) {
 }
 
 /**
- * Which watched repos to rescan, most overdue first.
- *   rows       repo_watches rows
- *   latestByRepo  Map repo_key -> { scanned_at, removed } (repo_latest)
+- Which watched repos to rescan, most overdue first.
+-   rows       repo_watches rows
+-   latestByRepo  Map repo_key -> { scanned_at, removed } (repo_latest)
  */
 export function pickDueRepos(rows, latestByRepo, now) {
   const byRepo = new Map();
@@ -134,9 +134,9 @@ export function unsubscribeUrl(token) {
 }
 
 /**
- * input: { login, token, regressions: [{ repoKey, fromScore, fromGrade, toScore, toGrade }],
- *          digest: null | [{ repoKey, score, grade, change, problem }], watchCount }
- * -> { subject, text, html }
+- input: { login, token, regressions: [{ repoKey, fromScore, fromGrade, toScore, toGrade }],
+-          digest: null | [{ repoKey, score, grade, change, problem }], watchCount }
+- -> { subject, text, html }
  */
 export function buildDigestEmail({ login, token, regressions, digest, watchCount }) {
   const greeting = login ? `Hi ${login},` : "Hi,";
@@ -178,6 +178,12 @@ export function buildDigestEmail({ login, token, regressions, digest, watchCount
     `You get this because you chose "Email me about this repository" for ${watchCount} ${watchCount === 1 ? "repository" : "repositories"} on REPO-SIGHT. ` +
     "The score is REPO-SIGHT's code health score; a drop means the code got harder to maintain, not that anything stopped working.";
   const stop = unsubscribeUrl(token);
+  // Free demand test for a paid plan (V3 plan, section 10): one link, only in the weekly digest, never in a
+  // regression alert. The click is counted by /?pro=digest (api/event.js "pro_interest"); no address is collected.
+  const proUrl = `${SITE_URL}?pro=digest`;
+  const proText = "Would you pay for extras such as long score history or scheduled rescans of private repositories? Everything free today stays free. One click tells me it is worth building:";
+  const hasDigest = Array.isArray(digest) && digest.length > 0;
+  if (hasDigest) lines.push(proText, proUrl, "");
   lines.push(why, "", `Stop all of these emails in one click: ${stop}`, `Or sign in at ${SITE_URL} and switch a single repository off. Questions? Reply to this email.`, "", "Ronak Arora", "REPO-SIGHT", SITE_URL);
 
   const p = 'style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#1f2933;"';
@@ -200,6 +206,7 @@ export function buildDigestEmail({ login, token, regressions, digest, watchCount
           `\n</ul>`,
       )
       .join("\n") +
+    (hasDigest ? `\n<p ${p}>${escapeHtml(proText)} <a href="${proUrl}" style="color:#1f4fbf;font-weight:600;">Notify me about Pro</a></p>` : "") +
     `\n<p ${p}>${escapeHtml(why)}</p>\n` +
     `<p ${p}><a href="${stop}" style="color:#1f4fbf;font-weight:600;">Stop all of these emails</a>, or <a href="${SITE_URL}" style="color:#1f4fbf;">sign in</a> and switch a single repository off. Questions? Reply to this email.</p>\n` +
     `<p style="margin:0;font-size:15px;line-height:1.6;color:#1f2933;">Ronak Arora<br>REPO-SIGHT</p>\n</div>\n</body></html>`;
@@ -280,9 +287,9 @@ function logFail(what, err) {
 }
 
 /**
- * One daily run. deps (all optional, for tests): supabase, store, runScan, fetchImpl, env, now, clock.
- *   runScan({ owner, repo, overallMs }) -> { ok: true, scanId } | { ok: false, reason }
- * -> { skipped?: string, rescanned, failed, alerts, digests, emailed }
+- One daily run. deps (all optional, for tests): supabase, store, runScan, fetchImpl, env, now, clock.
+-   runScan({ owner, repo, overallMs }) -> { ok: true, scanId } | { ok: false, reason }
+- -> { skipped?: string, rescanned, failed, alerts, digests, emailed }
  */
 export async function runDigestTick(deps = {}) {
   const env = deps.env ?? process.env;
