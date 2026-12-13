@@ -34,8 +34,8 @@ const fakeRes = () => {
 
 const post = (body, token) => ({ method: "POST", body, headers: token ? { authorization: `Bearer ${token}` } : {} });
 
-test("event names are the three Phase 0 events", () => {
-  assert.deepEqual([...EVENT_NAMES], ["scan_completed", "badge_copied", "sign_in"]);
+test("event names are the Phase 0 events plus the Pro demand test", () => {
+  assert.deepEqual([...EVENT_NAMES], ["scan_completed", "badge_copied", "sign_in", "pro_interest"]);
 });
 
 test("repoKey lowercases owner/repo and rejects empty or oversized names", () => {
@@ -130,4 +130,24 @@ test("a storage failure still answers 204", async () => {
   const res = fakeRes();
   await handleEvent(post({ name: "badge_copied" }), res, { supabase: fakeSupabase({ insertError: { code: "x" } }) });
   assert.equal(res.code, 204);
+});
+
+test("pro_interest: anonymous click is stored with a known src, user id only from a verified token", async () => {
+  const anon = fakeSupabase();
+  const res = fakeRes();
+  await handleEvent(post({ name: "pro_interest", src: "report" }), res, { supabase: anon });
+  assert.equal(res.code, 204);
+  assert.equal(anon.rows.length, 1);
+  assert.equal(anon.rows[0].row.name, "pro_interest");
+  assert.equal(anon.rows[0].row.user_id, null);
+  assert.deepEqual(anon.rows[0].row.meta, { src: "report" });
+
+  const signed = fakeSupabase({ user: { id: UID } });
+  await handleEvent(post({ name: "pro_interest", src: "digest", user_id: "someone-else" }, "tok"), fakeRes(), { supabase: signed });
+  assert.equal(signed.rows[0].row.user_id, UID);
+  assert.deepEqual(signed.rows[0].row.meta, { src: "digest" });
+
+  const odd = fakeSupabase();
+  await handleEvent(post({ name: "pro_interest", src: "<script>" }), fakeRes(), { supabase: odd });
+  assert.deepEqual(odd.rows[0].row.meta, { src: "other" });
 });
