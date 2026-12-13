@@ -7,7 +7,7 @@
 // awaited, but every error is swallowed and logged without payloads), and nothing
 // identifying beyond the signed-in user id and a PUBLIC repo name is stored.
 
-export const EVENT_NAMES = Object.freeze(["scan_completed", "badge_copied", "sign_in"]);
+export const EVENT_NAMES = Object.freeze(["scan_completed", "badge_copied", "sign_in", "pro_interest"]);
 
 const REPO_KEY_MAX = 140;
 
