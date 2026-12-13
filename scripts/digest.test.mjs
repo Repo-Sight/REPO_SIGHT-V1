@@ -467,3 +467,11 @@ test("migration and code agree on the columns the tick reads and writes", () => 
   assert.match(sql, /alter table public\.digest_prefs enable row level security/);
   assert.equal(/create policy[^;]*for (insert|update|delete)/i.test(sql), false, "no client write policy");
 });
+
+test("Pro demand-test link is in the weekly digest only, never in a regression-only alert", () => {
+  const digestOnly = buildDigestEmail({ login: "u", token: TOKEN, watchCount: 1, regressions: [], digest: [{ repoKey: "a/b", score: 80, grade: "B", change: null }] });
+  assert.ok(digestOnly.html.includes("?pro=digest"), "digest html has the link");
+  assert.ok(digestOnly.text.includes("?pro=digest"), "digest text has the link");
+  const alertOnly = buildDigestEmail({ login: "u", token: TOKEN, watchCount: 1, regressions: [{ repoKey: "a/b", from: 85, to: 70, gradeFrom: "B", gradeTo: "C", scanId: "x" }], digest: [] });
+  assert.ok(!alertOnly.html.includes("pro=digest") && !alertOnly.text.includes("pro=digest"), "regression alert has no promo link");
+});
