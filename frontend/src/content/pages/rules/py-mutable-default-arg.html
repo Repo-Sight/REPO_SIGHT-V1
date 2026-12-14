@@ -9,10 +9,10 @@
     <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
 
     <h2>What REPO-SIGHT flags</h2>
-    <p>A function uses a mutable object (such as a list, dict or set) as a default parameter value.</p>
+    <p>A function uses a list, dict or set as a default argument value.</p>
 
     <h2>Why it matters</h2>
-    <p>Python evaluates default arguments once when the function is defined, so changes made in one call leak into later calls.</p>
+    <p>The default is created once and shared across every call, so changes leak between calls.</p>
 
     <h2>Before and after</h2>
 
@@ -33,6 +33,6 @@
     <p>None is a safe placeholder. The list is created inside the function, so each call gets its own.</p>
 
     <h2>How to fix it</h2>
-    <p>Default the parameter to None and create a fresh list, dict or set inside the function body.</p>
+    <p>Default to None and create the list or dict inside the function.</p>
 
     <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/python-code-analyzer.html">Python analyzer</a>.</p>
