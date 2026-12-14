@@ -2,21 +2,21 @@
 
     <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
 
-    <p>MD5 and SHA-1 are broken for cryptographic use: collisions can be produced deliberately. They are still common for checksums and cache keys, which is why the confidence is low.</p>
+    <p>MD5 and SHA-1 have known collision attacks. The rule matches the call by name, so it also fires on harmless uses such as cache keys.</p>
 
     <p><strong>Rule ID:</strong> <code>py-sec-weak-hash</code> &middot; <strong>Impact:</strong> medium &middot; <strong>Confidence:</strong> low &middot; <strong>Type:</strong> security</p>
 
     <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
 
     <h2>What REPO-SIGHT flags</h2>
-    <p>The code uses MD5 or SHA-1 (such as hashlib.md5 or hashlib.sha1).</p>
+    <p>The code uses MD5 or SHA-1, hash functions considered broken for security purposes.</p>
 
     <h2>Why it matters</h2>
-    <p>Both algorithms have practical collision attacks, so they cannot be relied on for integrity checks, signatures or password storage.</p>
+    <p>Attackers can produce collisions or crack hashed passwords very quickly, so signatures and password storage built on them are unsafe.</p>
 
     <h2>Before and after</h2>
 
-    <p>This is <code>digest.py</code> before the fix. REPO-SIGHT reports <code>py-sec-weak-hash</code> on it.</p>
+    <p>This is <code>checksum.py</code> before the fix. REPO-SIGHT reports <code>py-sec-weak-hash</code> on it.</p>
 
 <pre><code>import hashlib
 
@@ -32,19 +32,19 @@ def fingerprint(data):
 def fingerprint(data):
     return hashlib.sha256(data).hexdigest()</code></pre>
 
-    <p>SHA-256 is a drop-in replacement for integrity digests. For passwords, do not use a plain hash at all: use a password-hashing function such as Argon2, bcrypt or scrypt.</p>
+    <p>SHA-256 suits integrity checks. To store passwords, use a slow password hash such as bcrypt, scrypt or Argon2, not a plain SHA-256.</p>
 
     <h2>How to fix it</h2>
-    <p>Use SHA-256 or SHA-3 for general hashing, and Argon2, bcrypt or scrypt for passwords.</p>
+    <p>For passwords use bcrypt, scrypt or Argon2. For integrity or signatures use SHA-256 or stronger.</p>
 
     <h2>Limits of this check</h2>
-    <p>Non-security uses such as cache keys, ETags or compatibility with an external format are fine; the analyser cannot tell what the digest is used for.</p>
+    <p>Harmless for non-security uses such as cache keys or file checksums; flagged by algorithm name only.</p>
 
     <h2>The same problem in other languages</h2>
     <ul>
       <li><a href="/rules/#cpp-sec-weak-hash">C++</a>: Weak hash algorithm (MD5 / SHA-1) (<code>cpp-sec-weak-hash</code>)</li>
-      <li><a href="/rules/#java-sec-weak-hash">Java</a>: Weak hash algorithm (MD5 / SHA-1) (<code>java-sec-weak-hash</code>)</li>
       <li><a href="/rules/#csharp-sec-weak-hash">C#</a>: Weak hash algorithm (MD5 / SHA-1) (<code>csharp-sec-weak-hash</code>)</li>
+      <li><a href="/rules/#java-sec-weak-hash">Java</a>: Weak hash algorithm (MD5 / SHA-1) (<code>java-sec-weak-hash</code>)</li>
       <li><a href="/rules/#js-sec-weak-hash">JavaScript</a>: Weak hash algorithm (MD5 / SHA-1) (<code>js-sec-weak-hash</code>)</li>
       <li><a href="/rules/#ts-sec-weak-hash">TypeScript</a>: Weak hash algorithm (MD5 / SHA-1) (<code>ts-sec-weak-hash</code>)</li>
       <li><a href="/rules/#c-sec-weak-hash">C</a>: Weak hash algorithm (MD5 / SHA-1) (<code>c-sec-weak-hash</code>)</li>
