@@ -2,39 +2,44 @@
 
     <p class="legal-updated"><a href="/rules/">&larr; All rules</a></p>
 
-    <p>PyYAML's unsafe loaders can construct arbitrary Python objects from tags in the YAML text, so parsing untrusted input can run attacker-chosen code.</p>
+    <p>yaml.load can build arbitrary Python objects from YAML, which can run code when the file is untrusted. The rule fires when no Loader argument is given.</p>
 
     <p><strong>Rule ID:</strong> <code>py-sec-yaml-unsafe-load</code> &middot; <strong>Impact:</strong> high &middot; <strong>Confidence:</strong> high &middot; <strong>Type:</strong> security</p>
 
     <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
 
     <h2>What REPO-SIGHT flags</h2>
-    <p>The code calls yaml.load() without SafeLoader, or calls yaml.unsafe_load().</p>
+    <p>yaml.load() is called without a safe Loader.</p>
 
     <h2>Why it matters</h2>
-    <p>Crafted YAML tags can instantiate arbitrary Python objects and execute code during parsing, turning an untrusted file or request body into remote code execution.</p>
+    <p>Crafted YAML can construct arbitrary Python objects and run code while it is parsed.</p>
 
     <h2>Before and after</h2>
 
-    <p>This is <code>config.py</code> before the fix. REPO-SIGHT reports <code>py-sec-yaml-unsafe-load</code> on it.</p>
+    <p>This is <code>loader.py</code> before the fix. REPO-SIGHT reports <code>py-sec-yaml-unsafe-load</code> on it.</p>
 
 <pre><code>import yaml
 
 
-def load_config(text):
-    return yaml.load(text, Loader=yaml.UnsafeLoader)</code></pre>
+def read_config(path):
+    with open(path) as f:
+        return yaml.load(f)</code></pre>
 
     <p>And after the fix. REPO-SIGHT reports no findings for it.</p>
 
 <pre><code>import yaml
 
 
-def load_config(text):
-    return yaml.safe_load(text)</code></pre>
+def read_config(path):
+    with open(path) as f:
+        return yaml.safe_load(f)</code></pre>
 
-    <p>yaml.safe_load only constructs standard YAML types such as strings, numbers, lists and dicts, so object-construction tags are rejected.</p>
+    <p>safe_load only builds plain data types: dicts, lists, strings and numbers.</p>
 
     <h2>How to fix it</h2>
-    <p>Use yaml.safe_load() (or pass Loader=yaml.SafeLoader) instead of yaml.load() or yaml.unsafe_load().</p>
+    <p>Use yaml.safe_load(), or pass Loader=yaml.SafeLoader.</p>
+
+    <h2>Limits of this check</h2>
+    <p>The check looks only for a Loader argument, not for which loader it is. yaml.load(f, Loader=yaml.Loader) is not flagged, although it is just as unsafe, so prefer safe_load everywhere.</p>
 
     <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/python-code-analyzer.html">Python analyzer</a>.</p>
