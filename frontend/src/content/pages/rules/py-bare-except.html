@@ -9,10 +9,10 @@
     <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
 
     <h2>What REPO-SIGHT flags</h2>
-    <p>An 'except:' clause with no exception type specified.</p>
+    <p>A bare 'except:' catches every exception, including KeyboardInterrupt and SystemExit.</p>
 
     <h2>Why it matters</h2>
-    <p>It catches everything, including KeyboardInterrupt and SystemExit, hiding real bugs and making the program hard to stop.</p>
+    <p>It hides real bugs and makes the program hard to stop or debug.</p>
 
     <h2>Before and after</h2>
 
@@ -35,6 +35,6 @@
     <p>Only the expected error is handled; anything else still surfaces.</p>
 
     <h2>How to fix it</h2>
-    <p>Catch the specific exception you expect (or at minimum 'except Exception:').</p>
+    <p>Catch a specific exception type, or at minimum 'except Exception:' and log it.</p>
 
     <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/python-code-analyzer.html">Python analyzer</a>.</p>
