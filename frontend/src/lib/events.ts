@@ -1,7 +1,7 @@
 /**
-- Phase 0 usage events (retention baseline). Fire-and-forget: a tracking failure must never
-- affect the page. The server decides what is stored; sign_in needs a valid access token,
-- and scan_completed is recorded server-side, not from the browser.
+ * Phase 0 usage events (retention baseline). Fire-and-forget: a tracking failure must never
+ * affect the page. The server decides what is stored; sign_in needs a valid access token,
+ * and scan_completed is recorded server-side, not from the browser.
  */
 export function trackBadgeCopied(scanId: string): void {
   send({ name: "badge_copied", scanId });
