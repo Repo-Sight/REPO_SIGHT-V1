@@ -1,0 +1,61 @@
+<h1>Code health in 30 open-source C, Go and PHP projects</h1>
+    <p class="legal-updated"><a href="/learn/">&larr; Back to Learn</a></p>
+
+    <p>We scanned ten well-known open-source projects each in C, Go and PHP &mdash; 11,325 files, 1.73 million lines of code and 100,571 functions. The median health score is 89 for PHP, 83 for Go and 80 for C. Behind those numbers sit three different stories: C is the most tangled per function, PHP wins mostly on comments, and almost every project loses its points on one measure, nesting depth.</p>
+
+    <h2>How we measured</h2>
+    <p>The projects are, in C, Lua, zlib, cJSON, libuv, jq, tmux, htop, kilo, Redis and curl; in Go, Cobra, Gin, gorilla/mux, Echo, logrus, testify, chi, fzf, Caddy and lazygit; in PHP, Laravel, Symfony Console, Composer, Guzzle, Monolog, PHPMailer, Slim, PHPUnit, Twig and Yii 2. Each was scanned at a pinned commit on 11 December 2026, and the commit is in the data file. We then re-ran all 30 at those commits: the result files were identical byte for byte.</p>
+    <p>The data is open: <a href="/data/open-source-scan-2026-12.csv">one row per project</a> and <a href="/data/open-source-scan-2026-12-rules.csv">findings per rule per project</a>. Three caveats. First, GitHub tarballs leave out files a project marks as export-ignore, and several PHP projects (Laravel, Composer, Guzzle and others) do that to their test directories, so their test code is not scanned and their non-production counts are zero by construction. Second, REPO-SIGHT counts a <code>.h</code> header as C++ when a project has any C++ source file, so <code>share_of_code</code> is below 1.00 for zlib, Redis, curl and jq, which also contain C++, Python or other analyzed files. Third, rule sets differ by language, so compare scores and rates between languages, not raw finding counts.</p>
+
+    <h2>Scores by language</h2>
+    <ul>
+      <li><strong>PHP:</strong> median 89, range 80 to 92. Four projects get an A (Laravel, PHPUnit, Monolog and Slim) and six get a B.</li>
+      <li><strong>Go:</strong> median 83, range 64 to 94. One A (testify), six B, two C and one D (fzf, at 64, the lowest of the ten).</li>
+      <li><strong>C:</strong> median 80, range 69 to 89. Five B, four C and one D (tmux, at 69). No project in the 30 scores below D.</li>
+    </ul>
+
+    <h2>C is the most tangled per function</h2>
+    <p>Counting functions that go over cyclomatic complexity 10, C has 3,378 of 32,355 functions (about 10.4%). Go has 706 of 29,543 (2.4%) and PHP 1,005 of 38,673 (2.6%). Functions over 100 lines follow the same order: about 3.4% in C, 1.6% in Go and 0.65% in PHP. (Each total counts all functions in the project, so projects with a little code in another language dilute the rates slightly.) A C function does more by hand &mdash; memory, error codes and cleanup paths all live in the branches &mdash; and the branch counts show it.</p>
+
+    <h2>Why PHP scores highest</h2>
+    <p>Part of it is comments. The health score has five parts, and the comment part averages 100 for PHP, against 79 for C and 70 for Go. All ten PHP projects score 100 on it. The reason is visible in the totals: PHP projects carry 0.56 comment lines per code line, because of docblocks, against 0.23 in C and 0.15 in Go. The other parts are closer. Function length averages 96 for PHP and 94 for Go, 80 for C; complexity averages 94, 97 and 93. Read a PHP lead as &ldquo;documented and tidy&rdquo;, not &ldquo;simpler&rdquo;. The comment part rewards commenting, and idiomatic Go comments less than PHP does.</p>
+
+    <h2>Nesting is where everyone loses points</h2>
+    <p>The nesting part of the score uses each project&rsquo;s deepest block. The deepest nesting across the 30 projects is between 6 and 12 levels, and 24 of the 30 score 0 on this part. The averages are 2 for C and 6 for Go and PHP, against 93 or more for complexity and 100 for TODO density. One deep function is enough to zero the part, so treat it as a pointer to the worst spot, not as a verdict on the whole project. The <a href="/learn/maximum-nesting-depth-explained.html">nesting depth article</a> explains how to read it.</p>
+
+    <h2>The longest functions</h2>
+    <ul>
+      <li><strong>fzf</strong>, <code>Terminal.Loop</code>: 2,392 lines &mdash; the main event loop of its terminal UI.</li>
+      <li><strong>Redis</strong>, <code>rdbLoadObject</code>: 1,735 lines &mdash; loads every value type from a snapshot file.</li>
+      <li><strong>PHPUnit</strong>, <code>Merger::merge</code>: 1,601 lines &mdash; merges configuration files.</li>
+      <li><strong>lazygit</strong>, <code>EnglishTranslationSet</code>: 1,336 lines &mdash; one returned table of interface strings. It is data, not logic.</li>
+    </ul>
+    <p>One value is a measurement error, and we left it out: jq&rsquo;s <code>gethex</code> is listed at 2,552 lines but the real function is a small fraction of that. The source places an opening brace in both branches of an <code>#ifdef</code> with a single closing brace, and a scanner that counts braces runs the function on to the end of the file. We have noted it for the C parser, and the data file still shows the value the tool reported. Everything else in this section is a real long function, and almost all are loops, loaders and tables.</p>
+
+    <h2>Findings and security</h2>
+    <p>The 30 projects produce 16,986 findings, of which 3,174 (19%) are in test, fixture or example paths. Most are style: magic numbers alone are 7,022 of the 12,502 C findings. Security-named rules raise 726 findings, and they are mostly prompts to look, not vulnerabilities: 58 are high confidence, 335 medium and 333 low.</p>
+    <ul>
+      <li>Redis alone has 193 of the 351 C security findings. In C the common ones are weak random numbers (168) and unsafe buffer functions (165).</li>
+      <li>In Go, 24 of 28 insecure-TLS findings are in test files, which is where code that skips certificate checks usually lives.</li>
+      <li>In PHP the most common are weak hashes (63), file inclusion (63) and unserialize (46).</li>
+      <li>All 26 critical-tier findings are hardcoded-credential matches at medium confidence. In the ones we checked by hand, the matches were test fixtures, interface labels and configuration key names, not live credentials.</li>
+    </ul>
+
+    <h2>What this means for your own code</h2>
+    <ul>
+      <li><strong>Compare against your own language.</strong> A C project at 80 is typical, a PHP project at 80 is the bottom of this set.</li>
+      <li><strong>Check which part of the score moved.</strong> A PHP project can gain 20 points from docblocks without becoming any simpler.</li>
+      <li><strong>Read the path before the finding.</strong> In Go, 57% of long-function findings are in tests. Weigh a finding in <code>_test.go</code> differently from one in a request handler.</li>
+      <li><strong>Tune the thresholds for C.</strong> About one function in ten crosses complexity 10, so a gate on the raw count would never go green. Gate on <em>new</em> functions instead.</li>
+      <li><strong>Watch the trend, not the grade.</strong> Every one of these projects is well maintained. The useful number is whether your score moves after a change.</li>
+    </ul>
+
+    <h2>Frequently asked questions</h2>
+    <h3>Are these projects bad if they score a C or a D?</h3>
+    <p>No. A D on a mature terminal multiplexer or fuzzy finder mostly reflects large, branchy functions in event loops and parsers. The grade is a prompt to look, not a defect count.</p>
+    <h3>Why are Go and C findings so different?</h3>
+    <p>The rule sets are written per language and the idioms differ. Compare scores, rates per function and the longest functions, not raw totals.</p>
+    <h3>Which limits does REPO-SIGHT use?</h3>
+    <p>Functions over 100 lines and over cyclomatic complexity 10 are flagged in all three languages. Treat both as starting points and tune them to your project.</p>
+    <h3>How do I check my own C, Go or PHP project?</h3>
+    <p><a href="/#analyze">Paste a GitHub URL</a>. The <a href="/c-code-analyzer.html">C</a>, <a href="/go-code-analyzer.html">Go</a> and <a href="/php-code-analyzer.html">PHP</a> analyzer pages list what is checked, and every rule has a page in the <a href="/rules/">rule catalog</a>.</p>
