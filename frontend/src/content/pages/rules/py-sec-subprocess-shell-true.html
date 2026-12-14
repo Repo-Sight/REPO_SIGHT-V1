@@ -9,10 +9,10 @@
     <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
 
     <h2>What REPO-SIGHT flags</h2>
-    <p>A subprocess call (run, Popen, call, check_call or check_output) passes shell=True.</p>
+    <p>A subprocess call passes the command through a shell (shell=True).</p>
 
     <h2>Why it matters</h2>
-    <p>The command string is interpreted by a shell, so any untrusted value in it can inject arbitrary shell commands.</p>
+    <p>Shell metacharacters in any interpolated value are interpreted, so untrusted input can inject extra commands.</p>
 
     <h2>Before and after</h2>
 
@@ -35,6 +35,6 @@ def archive(folder):
     <p>With a list of arguments no shell is involved, so the folder name is passed as one argument and nothing in it is interpreted.</p>
 
     <h2>How to fix it</h2>
-    <p>Pass the command and its arguments as a list and remove shell=True (the default is shell=False).</p>
+    <p>Pass the command as a list (subprocess.run(["ls", path])) and drop shell=True.</p>
 
     <p>To see which rules fire in your own code, <a href="/">scan a repository</a> or read about the <a href="/python-code-analyzer.html">Python analyzer</a>.</p>
