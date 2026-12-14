@@ -9,10 +9,10 @@
     <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
 
     <h2>What REPO-SIGHT flags</h2>
-    <p>The code calls eval() or new Function() to run a string as JavaScript.</p>
+    <p>The code runs a string as program code at runtime (eval / exec).</p>
 
     <h2>Why it matters</h2>
-    <p>If any part of the string comes from outside input, an attacker can run arbitrary code.</p>
+    <p>If any part of that string can come from a user, a file or the network, an attacker can run their own code with your application's permissions.</p>
 
     <h2>Before and after</h2>
 
@@ -35,10 +35,10 @@ module.exports = { parseConfig };</code></pre>
     <p>JSON.parse reads data without running code, so a hostile string cannot execute anything. The text must now be valid JSON, with quoted keys: eval also accepted JavaScript object literals.</p>
 
     <h2>How to fix it</h2>
-    <p>Use JSON.parse for data, or a lookup table instead of evaluating strings as code.</p>
+    <p>Remove eval. Use JSON.parse for data, or replace dynamic code with a lookup table or explicit function calls.</p>
 
     <h2>Limits of this check</h2>
-    <p>Safe only when the string is completely fixed and never includes external input.</p>
+    <p>The analyser cannot see where the string comes from; eval of a constant is harmless.</p>
 
     <h2>The same problem in other languages</h2>
     <ul>
