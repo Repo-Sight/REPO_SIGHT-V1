@@ -9,10 +9,10 @@
     <p>Impact is how serious the problem is if the finding is real. Confidence is how likely a match is to be a genuine problem and not a harmless pattern.</p>
 
     <h2>What REPO-SIGHT flags</h2>
-    <p>A SQL query string is built by concatenating or interpolating variables directly into the query text.</p>
+    <p>A database query is assembled by joining strings together.</p>
 
     <h2>Why it matters</h2>
-    <p>If any concatenated value comes from user input, an attacker can alter the query to read, modify or delete data (SQL injection).</p>
+    <p>If any joined value is user-controlled, an attacker can change the meaning of the query (SQL injection) to read, change or delete data.</p>
 
     <h2>Before and after</h2>
 
@@ -35,10 +35,10 @@ module.exports = { findUser };</code></pre>
     <p>The placeholder sends the value separately from the query text. The placeholder style depends on the driver ($1, ? or :name).</p>
 
     <h2>How to fix it</h2>
-    <p>Use parameterized queries or prepared statements so values are bound separately from the SQL statement.</p>
+    <p>Use parameterized queries (query('... WHERE id = $1', [id])) instead of template or string concatenation.</p>
 
     <h2>Limits of this check</h2>
-    <p>Safe if every concatenated piece is a hardcoded constant or comes from a strict allowlist.</p>
+    <p>Pattern-based: concatenating only constants is safe, but the analyser cannot tell.</p>
 
     <h2>The same problem in other languages</h2>
     <ul>
