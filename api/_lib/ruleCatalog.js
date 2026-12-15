@@ -493,7 +493,7 @@ export const RULES = {
     ...r("tls-disabled", "high", "high", "Remove InsecureSkipVerify and trust the right CA instead (set RootCAs in tls.Config)."),
     what: "The code sets InsecureSkipVerify to true, so HTTPS certificates are not verified.",
   },
-  "go-sec-world-writable-perm": r("world-writable-perm", "medium", "high"),
+  "go-sec-world-writable-perm": r("world-writable-perm", "medium", "medium"),
   "go-sec-http-serve-no-timeout": r("http-no-timeout", "medium", "medium"),
   "go-empty-error-branch": r("empty-error-branch", "medium", "high"),
   "go-defer-in-loop": r("defer-in-loop", "medium", "high"),
@@ -531,7 +531,7 @@ export const RULES = {
     ...r("tls-disabled", "high", "high", "Turn verification back on (CURLOPT_SSL_VERIFYPEER true, CURLOPT_SSL_VERIFYHOST 2, verify_peer true, Guzzle verify true) and point it at the right CA bundle if the server uses a private CA."),
     what: "The code switches off certificate verification for an HTTPS connection (CURLOPT_SSL_VERIFYPEER / VERIFYHOST, verify_peer, or Guzzle's verify option).",
   },
-  "php-sec-world-writable-perm": r("world-writable-perm", "medium", "high"),
+  "php-sec-world-writable-perm": r("world-writable-perm", "medium", "medium"),
   "php-sec-xss-echo": {
     family: null, tier: "high", confidence: "medium",
     title: "Request data echoed without escaping",
