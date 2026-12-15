@@ -99,7 +99,7 @@ test("rule globs: ids and *, nothing else", () => {
 // ---- the config ------------------------------------------------------------------------------------
 
 test("parseConfig: a minimal file, every key, and the defaults", () => {
-  assert.deepEqual(parseConfig("version: 1\n"), { version: 1, preset: null, failUnder: null, noNewCritical: false, noNewCycles: false, minConfidence: "high", maxFunctionLines: null, ignore: [], demoteTests: true, demote: [], rules: [] });
+  assert.deepEqual(parseConfig("version: 1\n"), { version: 1, preset: null, failUnder: null, noNewCritical: false, noNewCycles: false, minConfidence: "high", maxFunctionLines: null, ignore: [], demoteTests: true, demote: [], gateTests: false, rules: [] });
   const c = parseConfig('version: 1\nfail_under: 70\nno_new_critical: true\nmin_confidence: medium\nmax_function_lines: 80\nignore:\n  - "vendor/**"\nrules:\n  js-eval: warn\n  "*-complex-function": block\n');
   assert.equal(c.failUnder, 70);
   assert.equal(c.noNewCritical, true);
@@ -281,6 +281,72 @@ test("evaluateGate: max_function_lines fails on crossed or worse, warns on old, 
   const skipped = run1(report({ files: files(35) }), null);
   assert.equal(skipped.checks[0].status, "skipped");
   assert.equal(skipped.passed, true);
+});
+
+// ---- test and fixture paths never block unless gate_tests: true --------------------------------------
+
+test("parseConfig: gate_tests is a boolean and off by default", () => {
+  assert.equal(cfg("").gateTests, false);
+  assert.equal(cfg("gate_tests: true\n").gateTests, true);
+  assert.throws(() => cfg("gate_tests: yes please\n"), (e) => e instanceof ConfigError && /gate_tests/.test(e.message));
+  assert.throws(() => cfg("gate_tests: 1\n"), ConfigError);
+});
+
+test("evaluateGate: a new critical finding in a test or fixture path is a warning, not a block", () => {
+  const head = report({ violations: [viol({ path: "pkg/server_test.go", line: 3 }), viol({ path: "tests/helper.js", line: 9 })] });
+  const cmp = compareReports(report(), head);
+  const g = evaluateGate({ config: cfg("no_new_critical: true\n"), cmp, head });
+  assert.equal(g.passed, true);
+  assert.equal(g.checks[0].warnings, 2, "still visible as warnings");
+  assert.match(g.checks[0].detail, /2 in test or fixture paths not counted/);
+  // production code in the same change still blocks, and only it is listed
+  const mixed = report({ violations: [viol({ path: "pkg/server_test.go" }), viol({ path: "pkg/server.go", line: 8 })] });
+  const m = evaluateGate({ config: cfg("no_new_critical: true\n"), cmp: compareReports(report(), mixed), head: mixed });
+  assert.equal(m.passed, false);
+  assert.deepEqual(m.checks[0].items.map((i) => i.path), ["pkg/server.go"]);
+  assert.match(m.checks[0].detail, /^1 new \(1 in test or fixture paths not counted\)$/);
+});
+
+test("evaluateGate: gate_tests: true counts test paths like production code", () => {
+  const head = report({ violations: [viol({ path: "pkg/server_test.go" })] });
+  const cmp = compareReports(report(), head);
+  const g = evaluateGate({ config: cfg("no_new_critical: true\ngate_tests: true\n"), cmp, head });
+  assert.equal(g.passed, false);
+  assert.doesNotMatch(g.checks[0].detail, /not counted/);
+});
+
+test("evaluateGate: the exemption follows demote_tests and the demote globs", () => {
+  const head = report({ violations: [viol({ path: "pkg/server_test.go" }), viol({ path: "examples/demo.js", line: 2 })] });
+  const cmp = compareReports(report(), head);
+  // built-in rule off: the _test.go file is production code again; examples/ is not demoted yet
+  assert.equal(evaluateGate({ config: cfg("no_new_critical: true\ndemote_tests: false\n"), cmp, head }).passed, false);
+  // examples/ demoted by glob, test files demoted by the built-in rule: nothing left to block
+  assert.equal(evaluateGate({ config: cfg('no_new_critical: true\ndemote:\n  - "examples/**"\n'), cmp, head }).passed, true);
+  // glob only, built-in off: the test file still blocks
+  const only = evaluateGate({ config: cfg('no_new_critical: true\ndemote_tests: false\ndemote:\n  - "examples/**"\n'), cmp, head });
+  assert.equal(only.passed, false);
+  assert.deepEqual(only.checks[0].items.map((i) => i.path), ["pkg/server_test.go"]);
+});
+
+test("evaluateGate: a blocking rule skips test paths too, until gate_tests: true", () => {
+  const head = report({ violations: [viol({ path: "test/a.js", ruleId: LOW_ANY })] });
+  const cmp = compareReports(report(), head);
+  const off = evaluateGate({ config: cfg(`rules:\n  ${LOW_ANY}: block\n`), cmp, head });
+  assert.equal(off.passed, true);
+  assert.match(off.checks[0].detail, /1 in test or fixture paths not counted/);
+  assert.equal(evaluateGate({ config: cfg(`gate_tests: true\nrules:\n  ${LOW_ANY}: block\n`), cmp, head }).passed, false);
+});
+
+test("evaluateGate: max_function_lines ignores long functions in test paths", () => {
+  const mk = (path, end) => [{ path, functions: [fn("big", 1, end)] }];
+  const base = report({ files: mk("a.js", 10).concat(mk("tests/a.test.js", 10)) });
+  const head = report({ files: mk("a.js", 10).concat(mk("tests/a.test.js", 90)) });
+  const added = new Map([["tests/a.test.js", { added: lines(5), isNew: false }]]);
+  const g = evaluateGate({ config: cfg("max_function_lines: 20\n"), cmp: compareReports(base, head), head, base, added });
+  assert.equal(g.passed, true);
+  assert.equal(g.checks[0].warnings, 1, "visible as a warning");
+  const strict = evaluateGate({ config: cfg("max_function_lines: 20\ngate_tests: true\n"), cmp: compareReports(base, head), head, base, added });
+  assert.equal(strict.passed, false);
 });
 
 // ---- end to end: real git repositories and the real engine ----------------------------------------
