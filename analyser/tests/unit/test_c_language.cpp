@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -146,6 +147,96 @@ int main(int argc, char **argv) {
     for (const auto& f : fm.functions) names.push_back(f.name);
     EXPECT_NE(std::find(names.begin(), names.end(), "helper"), names.end());
     EXPECT_NE(std::find(names.begin(), names.end(), "main"), names.end());
+}
+
+// A brace opened in both branches of an #if/#else is closed once, because one branch is compiled.
+// The parser used to count both: the function ran to the end of the file and later ones vanished.
+TEST(CParser, BraceOpenedInBothBranchesOfIfElseIsCountedOnce) {
+    const FileMetrics fm = parseC(R"(
+static int first(int a) {
+    return a;
+}
+
+#ifdef KR_headers
+static int gethex(a, b) int a; int b;
+{
+    int x = a;
+#else
+static int gethex(int a, int b)
+{
+    int x = b;
+#endif
+    if (x) {
+        x += 1;
+    }
+    return x;
+}
+
+static int after(int c) {
+    return c;
+}
+
+int last(void) {
+    return 0;
+}
+)");
+    std::map<std::string, FunctionInfo> byName;
+    for (const auto& f : fm.functions) byName[f.name] = f;
+    ASSERT_EQ(byName.count("gethex"), 1u);
+    ASSERT_EQ(byName.count("after"), 1u);
+    ASSERT_EQ(byName.count("last"), 1u);
+    EXPECT_LT(byName["gethex"].endLine - byName["gethex"].startLine, 16);
+    EXPECT_GT(byName["after"].startLine, byName["gethex"].endLine);
+}
+
+TEST(CParser, HeaderOfAFunctionRepeatedInIfElseStillEndsAtItsClosingBrace) {
+    const FileMetrics fm = parseC(R"(
+#if defined(A)
+int f(int a) {
+#else
+int f(int a, int b) {
+#endif
+    return a;
+}
+
+int g(void) { return 1; }
+)");
+    std::map<std::string, FunctionInfo> byName;
+    for (const auto& f : fm.functions) byName[f.name] = f;
+    ASSERT_EQ(byName.count("f"), 1u);
+    ASSERT_EQ(byName.count("g"), 1u);
+    EXPECT_LE(byName["f"].endLine, 9);
+}
+
+TEST(CParser, BalancedAndNestedConditionalsKeepTheirDepth) {
+    const FileMetrics fm = parseC(R"(
+int f(int a) {
+#if X
+    if (a) {
+        a++;
+    }
+#else
+    if (!a) {
+        a--;
+    }
+#endif
+#ifdef Y
+#  if Z
+    while (a) { a--; }
+#  endif
+#endif
+    return a;
+}
+
+int g(void) { return 2; }
+)");
+    std::map<std::string, FunctionInfo> byName;
+    for (const auto& f : fm.functions) byName[f.name] = f;
+    ASSERT_EQ(byName.count("f"), 1u);
+    ASSERT_EQ(byName.count("g"), 1u);
+    EXPECT_EQ(byName["f"].endLine, 18);
+    EXPECT_EQ(byName["g"].startLine, 20);
+    EXPECT_EQ(fm.maxNestingDepth, 2);
 }
 
 // ----------------------------------------------------------------------------------- C rules
