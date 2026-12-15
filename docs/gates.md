@@ -12,11 +12,12 @@ no_new_cycles: true     # fail when this change adds a dependency cycle or makes
 min_confidence: high    # high (default), medium or low
 max_function_lines: 80  # fail when a function this change adds or edits is longer than this
 ignore:                 # paths left out of the scan, the score included
-  - "vendor/**"
-  - "**/generated/**"
+- "vendor/**"
+- "**/generated/**"
 demote_tests: true      # default true; false turns off the built-in test/fixture demotion
 demote:                 # more paths to rank lower in Fix First (same patterns as ignore)
-  - "examples/**"
+- "examples/**"
+gate_tests: false       # default false; true lets findings in those test/fixture paths block like production code
 rules:                  # per rule id or pattern: skip | warn | block
   "*-complex-function": block        # any NEW finding of this rule fails, whatever its confidence
   js-empty-catch-block: skip         # dropped from the report
@@ -27,10 +28,12 @@ Patterns that start with `*` must be in quotes (YAML reads a bare `*` as an alia
 
 ## Test and fixture paths rank lower
 
-Findings in test and fixture paths are real, but rarely the first thing to fix. In **Fix First** they form their own group, scored at a quarter of the production score and marked "test or fixture path, ranked lower". Nothing is hidden: tier, confidence, the tier counts, the score and every gate are unchanged. To leave files out of the score and the gates, use `ignore`.
+Findings in test and fixture paths are real, but rarely the first thing to fix. In **Fix First** they form their own group, scored at a quarter of the production score and marked "test or fixture path, ranked lower". Nothing is hidden: tier, confidence, the tier counts and the score are unchanged, and a finding there still shows as a warning in the gate. To leave files out of the score as well, use `ignore`.
+
+**They do not block a merge.** `no_new_critical`, blocking `rules` and `max_function_lines` skip findings and functions in these paths, and the check line says how many were set aside (for example "none (2 in test or fixture paths not counted)"). A pull request that adds `InsecureSkipVerify: true` to a `_test.go` file is real, but not a reason to stop a merge. Set `gate_tests: true` to count them like production code. `fail_under` and `no_new_cycles` are not affected.
 
 - Matches whole directory names (`test`, `tests`, `__tests__`, `spec`, `fixture`, `fixtures`, `__fixtures__`, `testdata`, `mocks`, `__mocks__`, `e2e`) and these file names: `*.test.*`, `*.spec.*`, `*_test.*`, `test_*`, and `*Test`/`*Tests` for `.java`, `.cs` and `.php`. Never substrings, so `latest/` and `contest.py` stay as production code.
-- `demote_tests: false` turns the built-in rule off. `demote:` globs still apply.
+- `demote_tests: false` turns the built-in rule off, so test paths count in the gates again. `demote:` globs still apply, to the ranking and to the gates alike.
 - Real code in a folder named `test/` (for example a test-utilities package) is demoted too. Set `demote_tests: false` for such a repository. The factor is 0.25, not 0, so a critical finding in a test path still shows.
 - Scans stored before this change keep their old ranking.
 
@@ -38,6 +41,7 @@ Findings in test and fixture paths are real, but rarely the first thing to fix. 
 
 - **Only new findings can block.** A finding is new when its fingerprint is not in the base commit, so moved or untouched old code is never blamed. Old debt shows up as a warning at most.
 - **The default bar is high.** `no_new_critical` looks only at critical findings the engine is highly sure about. The engine is token-based, and one wrong block ends trust. Lower `min_confidence` or use `rules: block` when you want more.
+- **In practice the default gate catches provider tokens and little else.** The nine critical rules that are high confidence are the provider-token rules (OpenAI, Anthropic, AWS, GitHub and similar), one per language. The other nine critical rules, the hard-coded secret rules, are medium confidence. In a scan of 30 open-source C, Go and PHP projects all 26 critical findings were medium confidence, so the default gate would have blocked none of them. That is deliberate. To block on hard-coded secrets too, set `min_confidence: medium`, and expect some false blocks.
 - **Function length** needs a changed function: one that holds a line this pull request added. It fails if the function was not over the limit before, or if it was and grew. A long function you only touched without lengthening it is a warning.
 - **`no_new_cycles`** compares the files' dependencies in the base commit with the pull request and fails when a cycle is new, or an old one now holds a file it did not hold before (or two cycles became one). Cycles that were already there, unchanged, are old debt and never fail. It is off unless you write it (the `ai-agent` preset does not switch it on). What counts as a dependency, and what is not seen, is in `docs/cycles.md`; read it before you make this check required.
 - **`fail_under`** looks at the score of the code as scanned, so it works without a base (a push to a new branch, a local run).
@@ -68,7 +72,7 @@ The step fails the job when the gate fails, and the SARIF upload still runs. Lea
 ```yaml
 permissions: { contents: read, pull-requests: write, security-events: write }
 steps:
-  - uses: actions/checkout@v4
+- uses: actions/checkout@v4
     with: { fetch-depth: 0 }
-  - uses: Repo-Sight/REPO_SIGHT-V1@v1
+- uses: Repo-Sight/REPO_SIGHT-V1@v1
 ```
