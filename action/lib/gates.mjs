@@ -11,7 +11,12 @@
 //     wrong block ends trust). `rules: block` lets a team raise a specific rule to a hard stop.
 //   * A function-length failure needs the function to be touched by this change (it holds an added
 //     line) and either to have crossed the limit or to have grown past it.
-import { compileRuleGlob } from "./glob.mjs";
+//   * Findings and long functions in test or fixture paths (the same paths Fix First ranks lower, see
+//     api/_lib/demote.js and `demote:` in repo-sight.yml) never block unless `gate_tests: true`. They
+//     still count as warnings, so nothing is hidden. A PR that adds `InsecureSkipVerify: true` to a
+//     `_test.go` file is real, but not a reason to stop a merge.
+import { isDemotedPath } from "../../api/_lib/demote.js";
+import { compileRuleGlob, pathMatcher } from "./glob.mjs";
 
 const RANK = { high: 3, medium: 2, low: 1 };
 const rank = (c) => RANK[c] ?? 1;
@@ -38,6 +43,21 @@ export function ruleMode(config, ruleId) {
   return mode;
 }
 
+const demotedChecks = new WeakMap();
+
+/** true when `path` is a test or fixture path for this config: the built-in rule (unless
+ *  `demote_tests: false`) or one of the `demote:` globs. The same test Fix First uses to rank lower. */
+export function isGateDemoted(config, path) {
+  if (!config || typeof path !== "string") return false;
+  let check = demotedChecks.get(config);
+  if (!check) {
+    const extra = config.demote?.length ? pathMatcher(config.demote) : null;
+    check = (p) => (config.demoteTests !== false && isDemotedPath(p)) || (extra !== null && extra(p) === true);
+    demotedChecks.set(config, check);
+  }
+  return check(path);
+}
+
 /** Drops findings of `skip` rules from a RAW report (before enrichReport). -> how many were dropped. */
 export function dropSkippedRules(report, config) {
   if (!config || !Array.isArray(report?.violations) || !config.rules?.some((r) => r.mode === "skip")) return 0;
@@ -62,11 +82,11 @@ const touches = (added, fn) => {
 };
 
 /**
- * Functions longer than `limit` that the change touched, each with a verdict:
- *   crossed  not over the limit before (or new)      worse  already over and grew      old  over, touched, not longer
- * `added` is parseUnifiedDiff(...).files: Map<path, { added: Set<line>, isNew }>. Functions are matched
- * to the base by name and by order among functions of the same name in the same file; a file that
- * moved (a rename shows as a new file) has no counterpart, so its long functions read as crossed.
+- Functions longer than `limit` that the change touched, each with a verdict:
+-   crossed  not over the limit before (or new)      worse  already over and grew      old  over, touched, not longer
+- `added` is parseUnifiedDiff(...).files: Map<path, { added: Set<line>, isNew }>. Functions are matched
+- to the base by name and by order among functions of the same name in the same file; a file that
+- moved (a rename shows as a new file) has no counterpart, so its long functions read as crossed.
  */
 export function longChangedFunctions({ head, base, added, limit }) {
   const baseFns = byPath(base);
@@ -98,11 +118,11 @@ const item = (v) => ({ path: String(v.path ?? ""), line: Number.isInteger(v.line
 export const NO_GATE = Object.freeze({ enabled: false, passed: true, checks: [], hidden: 0 });
 
 /**
- *   config   parseConfig() result (or null: no gate)
- *   cmp      compareReports() result;  head / base: the enriched reports (base may be null)
- *   added    parseUnifiedDiff().files, or null when the diff could not be read
- *   hidden   findings dropped by `rules: skip` (shown so nobody wonders where they went)
- * -> { enabled, passed, checks: [{ id, label, status: pass|fail|skipped, detail, items, warnings }], hidden }
+-   config   parseConfig() result (or null: no gate)
+-   cmp      compareReports() result;  head / base: the enriched reports (base may be null)
+-   added    parseUnifiedDiff().files, or null when the diff could not be read
+-   hidden   findings dropped by `rules: skip` (shown so nobody wonders where they went)
+- -> { enabled, passed, checks: [{ id, label, status: pass|fail|skipped, detail, items, warnings }], hidden }
  */
 export function evaluateGate({ config, cmp, head, base = null, added = null, hidden = 0, cycles = null }) {
   if (!config) return NO_GATE;
@@ -112,6 +132,9 @@ export function evaluateGate({ config, cmp, head, base = null, added = null, hid
   const checks = [];
   const add = (c) => checks.push({ items: [], warnings: 0, ...c });
   const newFindings = cmp.comparable ? cmp.newFindings : [];
+  // Test and fixture paths do not block unless `gate_tests: true`; `exempt` counts what was set aside.
+  const inGate = (path) => config.gateTests === true || !isGateDemoted(config, path);
+  const exemptNote = (n) => (n > 0 ? ` (${n} in test or fixture paths not counted)` : "");
 
   if (config.failUnder !== null) {
     const score = cmp.head.score;
@@ -122,12 +145,14 @@ export function evaluateGate({ config, cmp, head, base = null, added = null, hid
     if (!cmp.comparable) add({ id: "no_new_critical", label: "No new critical findings", status: "skipped", detail: "needs a base commit to compare with" });
     else {
       const critical = newFindings.filter((v) => v.tier === "critical" && ruleMode(config, v.ruleId) !== "warn");
-      const blocking = critical.filter((v) => rank(v.confidence) >= rank(config.minConfidence));
+      const counted = critical.filter((v) => inGate(v.path));
+      const blocking = counted.filter((v) => rank(v.confidence) >= rank(config.minConfidence));
+      const exempt = critical.length - counted.length;
       add({
         id: "no_new_critical",
         label: `No new critical findings (confidence ${config.minConfidence} or higher)`,
         status: blocking.length ? "fail" : "pass",
-        detail: blocking.length ? `${blocking.length} new` : "none",
+        detail: (blocking.length ? `${blocking.length} new` : "none") + exemptNote(exempt),
         items: blocking.slice(0, MAX_ITEMS).map(item),
         warnings: critical.length - blocking.length,
       });
@@ -158,8 +183,9 @@ export function evaluateGate({ config, cmp, head, base = null, added = null, hid
   if (blockRules) {
     if (!cmp.comparable) add({ id: "blocked_rules", label: "No new findings from blocking rules", status: "skipped", detail: "needs a base commit to compare with" });
     else {
-      const hits = newFindings.filter((v) => ruleMode(config, v.ruleId) === "block");
-      add({ id: "blocked_rules", label: "No new findings from blocking rules", status: hits.length ? "fail" : "pass", detail: hits.length ? `${hits.length} new` : "none", items: hits.slice(0, MAX_ITEMS).map(item) });
+      const blocked = newFindings.filter((v) => ruleMode(config, v.ruleId) === "block");
+      const hits = blocked.filter((v) => inGate(v.path));
+      add({ id: "blocked_rules", label: "No new findings from blocking rules", status: hits.length ? "fail" : "pass", detail: (hits.length ? `${hits.length} new` : "none") + exemptNote(blocked.length - hits.length), items: hits.slice(0, MAX_ITEMS).map(item) });
     }
   }
 
@@ -167,7 +193,8 @@ export function evaluateGate({ config, cmp, head, base = null, added = null, hid
     const label = `Changed functions at most ${config.maxFunctionLines} lines`;
     if (!cmp.comparable || !added) add({ id: "max_function_lines", label, status: "skipped", detail: "needs a base commit and its diff" });
     else {
-      const long = longChangedFunctions({ head, base, added, limit: config.maxFunctionLines });
+      const all = longChangedFunctions({ head, base, added, limit: config.maxFunctionLines });
+      const long = all.filter((f) => inGate(f.path));
       const bad = long.filter((f) => f.verdict !== "old");
       add({
         id: "max_function_lines",
@@ -180,7 +207,7 @@ export function evaluateGate({ config, cmp, head, base = null, added = null, hid
           ruleId: "function-length",
           message: f.verdict === "worse" ? `${f.name} is ${f.lines} lines, up from ${f.before} (limit ${config.maxFunctionLines})` : `${f.name} is ${f.lines} lines (limit ${config.maxFunctionLines})`,
         })),
-        warnings: long.length - bad.length,
+        warnings: all.length - bad.length,
       });
     }
   }
