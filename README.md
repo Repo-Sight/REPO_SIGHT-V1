@@ -35,6 +35,17 @@ The Action (`action.yml`, `action/`) scans the pull request head and its base on
 | `frontend/` | React + Vite + Tailwind app, prerendered to static HTML with `vite-react-ssg` |
 | `scripts/` | API, badge, audit and diff tests; analyser binary drift check; non-deployed fixtures in `scripts/fixtures/` |
 
+## Branches and deployment
+
+| Branch | Role |
+| :--- | :--- |
+| `main` | Production. Vercel deploys it to https://www.repo-sight.com/. Nothing is committed to it directly; it changes only by a pull request from a tested branch. |
+| `Version3` | Active development. Every push gets a Vercel preview deployment. CI (`.github/workflows/ci.yml`) runs on it. |
+| `Version2`, `Version1` | Earlier development branches, kept for history. |
+
+Flow: work on `Version3`, check the Vercel preview, open a pull request to `main` once CI is green. Any change under `analyser/` must commit a rebuilt `backend/bin/linux-x64-cma` in the same commit, or the binary-drift check in CI fails. Apply the SQL files in `supabase/migrations/` (date order) to a Supabase project before a deployment that uses it.
+
+
 ## Local development
 
 ```bash
