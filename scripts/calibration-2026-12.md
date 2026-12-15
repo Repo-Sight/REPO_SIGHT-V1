@@ -24,7 +24,18 @@ The "no crashes" half of G5 is met for all three languages. The "confidence labe
 | `php-empty-catch-block` (high / high) | 5 | All true by definition; several are deliberate swallows (Composer). A style finding, not a bug. |
 | `php-sec-world-writable-perm`, `go-sec-world-writable-perm` (medium / high) | all 29 | All literal matches, none a `chmod`: 20 PHP `mkdir(..., 0777, true)` and 9 Go `Mkdir`/file-create calls (0o777, 0o666). Umask-masked idioms: noise at "high". |
 
-## Findings that need a decision (nothing below is changed in code)
+## Findings that needed a decision
+
+**Status, 15 December 2026.** Items 1, 2, 3, 5 and 6 are done on `Version3`; item 4 waits for a decision. The text below is the finding as written on 11 December.
+
+| # | Status | What changed |
+| --- | --- | --- |
+| 1 | Done, narrower than suggested | `go-sec-world-writable-perm` and `php-sec-world-writable-perm` are now `medium` confidence for every call form. Keeping `high` for `chmod` alone needs separate rule ids or an engine change, and chmod hits were not in the sample. Rule pages regenerated. |
+| 2 | Done | `docs/gates.md` says the default gate catches provider tokens and little else, and how to widen it. |
+| 3 | Done | Test and fixture paths no longer block `no_new_critical`, blocking rules or `max_function_lines`. They stay visible as warnings, and `gate_tests: true` counts them again. |
+| 4 | Open | The `.h` rule is a locked decision (plan section 2). Needs your yes before the engine changes. |
+| 5 | Done | `CppParser` restores the brace depth at `#else` and `#elif`. On jq's `jv_dtoa.c`: `gethex` 2,552 lines to 354, 10 functions found to 14. Binary rebuilt, `ENGINE_VERSION` 3.3. |
+| 6 | Done | One sentence in the PHP page FAQ. |
 
 1. **World-writable permissions are over-confident.** 29 of 29 hits are creation calls that the umask narrows. Suggest `medium` confidence for
    the create-call forms and `high` only for `chmod`. This is a catalog change (`api/_lib/ruleCatalog.js`, plus regenerating the rule pages),
@@ -47,6 +58,6 @@ The "no crashes" half of G5 is met for all three languages. The "confidence labe
 
 ## Not done
 
-* The other six languages were not part of this sample.
-* No review of medium and low confidence security rules beyond the critical tier.
-* The plan's "20 real repos" bar is met by repo count (30), not by depth: a second reviewer or a larger sample would firm up items 1 and 3.
+- The other six languages were not part of this sample.
+- No review of medium and low confidence security rules beyond the critical tier.
+- The plan's "20 real repos" bar is met by repo count (30), not by depth: a second reviewer or a larger sample would firm up items 1 and 3.
