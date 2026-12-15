@@ -7,7 +7,7 @@
  "robots": "index, follow",
  "h1Lead": "See what's inside",
  "h1Highlight": "your codebase",
- "heroSub": "Paste a public GitHub URL and REPO-SIGHT reads the source straight from the repo: size, structure, complexity, duplication, security hotspots, and rule violations, across C, C++, Python, Java, TypeScript, JavaScript, and C#.",
+ "heroSub": "Paste a public GitHub URL and REPO-SIGHT reads the source straight from the repo: size, structure, complexity, duplication, security hotspots, and rule violations, across C, C++, Python, Java, TypeScript, JavaScript, C#, Go and PHP.",
  "jsonLd": {
   "@context": "https://schema.org",
   "@graph": [
