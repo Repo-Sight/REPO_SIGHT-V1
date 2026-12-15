@@ -73,7 +73,7 @@
       </details>
       <details class="faq-item">
         <summary>Which PHP files does it analyze?</summary>
-        <p>Every <code>.php</code> file in the repository: functions, class, trait and enum methods, closures, and files that mix HTML with <code>&lt;?php ... ?&gt;</code> or <code>&lt;?=</code> tags. A <code>vendor</code> folder is skipped, as in every language.</p>
+        <p>Every <code>.php</code> file in the repository: functions, class, trait and enum methods, closures, and files that mix HTML with <code>&lt;?php ... ?&gt;</code> or <code>&lt;?=</code> tags. A <code>vendor</code> folder is skipped, as in every language. When you scan a GitHub repository, a project's test folders can be missing: many PHP projects mark them <code>export-ignore</code>, which keeps them out of the archive GitHub hands over. In that case the report covers production code only. Upload a file, or run the GitHub Action on your own checkout, to include tests.</p>
       </details>
       <details class="faq-item">
         <summary>How is this different from PHPStan, Psalm or PHP_CodeSniffer?</summary>
