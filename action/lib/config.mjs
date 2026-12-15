@@ -16,6 +16,9 @@
 //   demote_tests: false        findings in test/fixture paths rank lower in Fix First (default true);
 //                              false turns that built-in rule off. Score and gates are unchanged.
 //   demote: ["examples/**"]    more paths to rank lower in Fix First (same patterns as `ignore`)
+//   gate_tests: false          findings and long functions in demoted (test/fixture) paths do not block
+//                              (default false); true counts them like production code. They stay visible
+//                              as warnings either way.
 //   rules:                     per rule id or pattern: skip | warn | block
 //     "*-complex-function": block     a NEW finding of this rule fails, whatever its confidence
 //     js-empty-catch-block: skip      findings of this rule are dropped from the report
@@ -31,7 +34,7 @@ export class ConfigError extends Error {}
 export const CONFIG_FILE = "repo-sight.yml";
 export const MAX_CONFIG_BYTES = 64 * 1024;
 
-const KEYS = ["version", "preset", "fail_under", "no_new_critical", "no_new_cycles", "min_confidence", "max_function_lines", "ignore", "demote_tests", "demote", "rules"];
+const KEYS = ["version", "preset", "fail_under", "no_new_critical", "no_new_cycles", "min_confidence", "max_function_lines", "ignore", "demote_tests", "demote", "gate_tests", "rules"];
 const MODES = ["skip", "warn", "block"];
 const CONFIDENCES = ["high", "medium", "low"];
 
@@ -128,6 +131,9 @@ export function parseConfig(text) {
     }
   }
 
+  const gateTests = "gate_tests" in doc ? doc.gate_tests : false;
+  if (typeof gateTests !== "boolean") fail("\"gate_tests\" must be true or false.");
+
   const rules = [];
   if ("rules" in doc && doc.rules !== null) {
     if (typeof doc.rules !== "object" || Array.isArray(doc.rules)) fail("\"rules\" must map a rule id or pattern to skip, warn or block.");
@@ -147,5 +153,5 @@ export function parseConfig(text) {
   // Your own rules come first, so they win over the preset's when both match.
   for (const [pattern, mode] of base.rules ?? []) if (!rules.some((r) => r.pattern === pattern)) rules.push({ pattern, mode });
 
-  return { version: 1, preset, failUnder, noNewCritical, noNewCycles, minConfidence, maxFunctionLines, ignore, demoteTests, demote, rules };
+  return { version: 1, preset, failUnder, noNewCritical, noNewCycles, minConfidence, maxFunctionLines, ignore, demoteTests, demote, gateTests, rules };
 }
