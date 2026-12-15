@@ -24,8 +24,8 @@ const LINES = [
   "$ cma --json report.json",
   "coverage 92%  complexity 7  grade B",
   "struct Metrics { int loc; int cc; };",
-  "# TODO: ship V2",
-  "git push origin Version2",
+  "# TODO: split parse() in two",
+  "git push origin main",
   "// WARN long function parse() 212 lines",
 ];
 const LANE_COLORS = ["#8ea8c4", "#9a94b8", "#8fae96", "#c0a070", "#6fa0b4", "#a8b4c2"];
