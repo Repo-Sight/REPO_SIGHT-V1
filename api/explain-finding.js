@@ -34,6 +34,7 @@
 // only supports public repos) and passes a small slice of it as text to
 // an LLM API -- same risk class as api/analyze.js parsing repo source.
 import { getSupabase, getUserFromRequest } from "./_lib/supabase.js";
+import { enforceDailyLimit, releaseUsage, shouldRefund } from "./_lib/plans.js";
 
 // Keep well under this function's vercel.json maxDuration (see below) --
 // GitHub fetch + one small Gemini call should both be fast; this is a
@@ -204,6 +205,7 @@ export default async function handler(req, res) {
     return;
   }
 
+  let quota = null;
   try {
     const supabase = getSupabase();
     const user = await getUserFromRequest(req, supabase);
@@ -214,6 +216,9 @@ export default async function handler(req, res) {
       res.status(401).json({ error: "Sign in to use AI explanations." });
       return;
     }
+    // Daily AI explanation limit for the caller's plan (api/_lib/plans.js). Sends the 429 itself.
+    quota = await enforceDailyLimit({ req, res, supabase, user, kind: "explain" });
+    if (!quota.ok) return;
 
     const { repoOwner, repoName, repoBranch, path, line, ruleId, language, message, severity, category } = req.body;
 
@@ -234,6 +239,7 @@ export default async function handler(req, res) {
     const timedOut = err instanceof ExplainTimeoutError;
     const upstream = err instanceof UpstreamFetchError;
     const status = timedOut ? 504 : upstream ? 502 : 500;
+    if (quota?.ok && shouldRefund(status)) await releaseUsage(getSupabase(), quota);
     const message = timedOut
       ? "This took too long -- try again."
       : err?.message || "Could not generate an explanation.";
