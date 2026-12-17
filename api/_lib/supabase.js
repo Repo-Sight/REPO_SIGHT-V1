@@ -67,7 +67,9 @@ export async function getUserFromRequest(req, supabase) {
 // row and a failed row delete never leaves a dangling blob.
 const HISTORY_CAP = 5;
 
-export async function recordUserScan(supabase, userId, scanId, payload) {
+// `cap` is how many full reports the user's plan keeps (api/_lib/plans.js); HISTORY_CAP is the Free default.
+export async function recordUserScan(supabase, userId, scanId, payload, cap = HISTORY_CAP) {
+  const keep = Number.isInteger(cap) && cap > 0 ? cap : HISTORY_CAP;
   const { data: existing, error: listErr } = await supabase
     .from("user_scans")
     .select("id, scan_id")
@@ -76,8 +78,8 @@ export async function recordUserScan(supabase, userId, scanId, payload) {
   if (listErr) throw listErr;
 
   const rows = existing || [];
-  if (rows.length >= HISTORY_CAP) {
-    const toEvict = rows.slice(0, rows.length - HISTORY_CAP + 1);
+  if (rows.length >= keep) {
+    const toEvict = rows.slice(0, rows.length - keep + 1);
     for (const row of toEvict) {
       // The row doesn't record visibility, so remove both possible keys
       // (private scans live under "private/"). Removing a key that doesn't
