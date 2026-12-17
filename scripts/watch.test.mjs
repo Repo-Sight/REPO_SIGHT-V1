@@ -2,7 +2,8 @@
 // Email alerts opt-in (api/_lib/watch.js): the watch switch and the unsubscribe link.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleUnsubscribe, handleWatch, MAX_WATCHES_PER_USER, parseWatchRepo } from "../api/_lib/watch.js";
+import { handleUnsubscribe, handleWatch, parseWatchRepo } from "../api/_lib/watch.js";
+import { PLANS } from "../api/_lib/plans.js";
 
 const USER = { id: "11111111-1111-4111-8111-111111111111", email: "me@example.com" };
 const TOKEN = "9b2f6a1e-3c4d-4e5f-8a7b-1c2d3e4f5a6b";
@@ -17,7 +18,7 @@ function fakeRes() {
   return r;
 }
 
-function fakeSupabase({ user = USER, mine = [], prefsRow = { user_id: USER.id }, writeError = null } = {}) {
+function fakeSupabase({ user = USER, mine = [], plan = null, prefsRow = { user_id: USER.id }, writeError = null } = {}) {
   const calls = { upserts: [], deletes: [], selectEq: [] };
   return {
     calls,
@@ -32,6 +33,11 @@ function fakeSupabase({ user = USER, mine = [], prefsRow = { user_id: USER.id },
             const b = { eq: (k, v) => ((f[k] = v), k === "repo_key" || (k === "user_id" && f.__all) ? (calls.deletes.push({ ...f }), Promise.resolve({ error: null })) : b) };
             return b;
           },
+        };
+      }
+      if (table === "user_plans") {
+        return {
+          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: plan ? { plan } : null, error: null }) }) }),
         };
       }
       assert.equal(table, "digest_prefs");
@@ -96,18 +102,39 @@ test("invalid repo, and a user whose GitHub shares no email, are refused before 
   assert.equal(sb.calls.upserts.length, 0);
 });
 
-test("the sixth repo is refused, but re-watching one already watched is fine", async () => {
-  const mine = Array.from({ length: MAX_WATCHES_PER_USER }, (_, i) => ({ repo_key: `a/r${i}` }));
+test("a new repo past the plan's watch limit is refused with upgrade info, but re-watching one already watched is fine", async () => {
+  const mine = Array.from({ length: PLANS.free.watches }, (_, i) => ({ repo_key: `a/r${i}` }));
   let sb = fakeSupabase({ mine });
   let res = fakeRes();
   await handleWatch({ method: "POST", headers: authed, body: { repo: "a/new" } }, res, { supabase: sb, getRepoLatest: latestOk });
   assert.equal(res.code, 422);
-  assert.match(res.body.error, new RegExp(`up to ${MAX_WATCHES_PER_USER}`));
+  assert.equal(res.body.code, "watch_limit");
+  assert.equal(res.body.plan, "free");
+  assert.equal(res.body.limit, PLANS.free.watches);
+  assert.equal(res.body.upgradeTo, "developer");
+  assert.match(res.body.error, new RegExp(`up to ${PLANS.free.watches}`));
   assert.equal(sb.calls.upserts.length, 0);
+
   sb = fakeSupabase({ mine });
   res = fakeRes();
   await handleWatch({ method: "POST", headers: authed, body: { repo: "A/R0" } }, res, { supabase: sb, getRepoLatest: latestOk });
   assert.equal(res.code, 200);
+
+  // Paid plans use their own watch limit.
+  sb = fakeSupabase({ mine, plan: "developer" });
+  res = fakeRes();
+  await handleWatch({ method: "POST", headers: authed, body: { repo: "a/new" } }, res, { supabase: sb, getRepoLatest: latestOk });
+  assert.equal(res.code, 200);
+
+  const devMine = Array.from({ length: PLANS.developer.watches }, (_, i) => ({ repo_key: `a/r${i}` }));
+  sb = fakeSupabase({ mine: devMine, plan: "developer" });
+  res = fakeRes();
+  await handleWatch({ method: "POST", headers: authed, body: { repo: "a/over" } }, res, { supabase: sb, getRepoLatest: latestOk });
+  assert.equal(res.code, 422);
+  assert.equal(res.body.code, "watch_limit");
+  assert.equal(res.body.plan, "developer");
+  assert.equal(res.body.limit, PLANS.developer.watches);
+  assert.equal(res.body.upgradeTo, "pro");
 });
 
 test("DELETE removes only the caller's own watch of that repo", async () => {
@@ -172,10 +199,4 @@ test("an unknown token gets the same answer as a known one (no probing); a malfo
   const other = fakeRes();
   await handleUnsubscribe({ method: "PUT", query: { t: TOKEN } }, other, { supabase: sb });
   assert.equal(other.code, 405);
-});
-
-test("the browser limit and the server limit are the same number", async () => {
-  const { readFileSync } = await import("node:fs");
-  const ts = readFileSync(new URL("../frontend/src/lib/watch.ts", import.meta.url), "utf8");
-  assert.equal(Number(/export const MAX_WATCHES = (\d+);/.exec(ts)[1]), MAX_WATCHES_PER_USER);
 });
