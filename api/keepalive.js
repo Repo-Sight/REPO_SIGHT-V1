@@ -40,6 +40,13 @@ export default async function handler(req, res) {
     if (storage.error) throw storage.error;
 
     // The keepalive is done; the rest is best-effort and answers with counts only.
+    // Daily usage rows older than a week are of no use (api/_lib/plans.js).
+    try {
+      const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      await supabase.from("usage_daily").delete().lt("day", cutoff);
+    } catch (_) {
+      /* best-effort */
+    }
     let digest = { skipped: "no_cron_secret" };
     if (secret) {
       try {
