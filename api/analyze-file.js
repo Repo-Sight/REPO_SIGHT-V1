@@ -21,6 +21,7 @@ import { mkdir, readFile, rm, readdir, stat, writeFile } from "node:fs/promises"
 import { join, basename } from "node:path";
 import { randomUUID } from "node:crypto";
 import { getSupabase, getUserFromRequest, recordUserScan } from "./_lib/supabase.js";
+import { enforceDailyLimit, releaseUsage, shouldRefund } from "./_lib/plans.js";
 import { recordEvent, repoKey } from "./_lib/events.js";
 import { enrichReport } from "./_lib/enrich.js";
 
@@ -165,7 +166,7 @@ async function runPipeline({ filePath, reportPath, scanId, supabase, displayName
   // never turns a successful scan into an error for the user.
   if (user) {
     try {
-      await recordUserScan(supabase, user.id, scanId, payload);
+      await recordUserScan(supabase, user.id, scanId, payload, user.fullReportsKept);
     } catch (historyErr) {
       console.error("recordUserScan failed (scan itself still succeeded):", historyErr);
     }
@@ -214,10 +215,15 @@ export default async function handler(req, res) {
   const workDir   = join("/tmp", `scan-${scanId}`);
   const filePath  = join(workDir, filename);
   const reportPath = join(workDir, "report.json");
+  let quota = null;
 
   try {
     const supabase = getSupabase();
     const user = await getUserFromRequest(req, supabase);
+    // Daily scan limit for the caller's plan (api/_lib/plans.js). Sends the 429 itself when used up.
+    quota = await enforceDailyLimit({ req, res, supabase, user, kind: "scan" });
+    if (!quota.ok) return;
+    if (user) user.fullReportsKept = quota.limits.fullReportsKept;
     await mkdir(workDir, { recursive: true });
     await writeFile(filePath, content, "utf8");
 
@@ -225,6 +231,7 @@ export default async function handler(req, res) {
       runPipeline({ filePath, reportPath, scanId, supabase, displayName: filename, user }),
       OVERALL_TIMEOUT_MS
     );
+    if (shouldRefund(result.status)) await releaseUsage(supabase, quota);
     res.status(result.status).json(result.body);
   } catch (err) {
     console.error("Analyze-file error:", err);
@@ -238,6 +245,7 @@ export default async function handler(req, res) {
       ? "Analysis timed out. Try a smaller file."
       : err?.message || "Analysis failed.";
 
+    if (quota?.ok && shouldRefund(timedOut ? 504 : 500)) await releaseUsage(getSupabase(), quota);
     res.status(500).json({ error: message });
   } finally {
     await rm(workDir, { recursive: true, force: true }).catch(() => {});
