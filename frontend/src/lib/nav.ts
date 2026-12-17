@@ -55,6 +55,7 @@ export const FOOTER_COLUMNS: { title: string; links: { href: string; label: stri
     title: "Legal",
     links: [
       { href: "/about.html", label: "About" },
+      { href: "/pricing.html", label: "Pricing" },
       { href: "/privacy.html", label: "Privacy Policy" },
       { href: "/terms.html", label: "Terms of Use" },
     ],
