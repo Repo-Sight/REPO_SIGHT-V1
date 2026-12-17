@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-// AdSense disabled 16 Dec 2026: import { AdSlot } from "../components/AdSlot";import { Block, Html } from "../components/OSWindow";
+// AdSense disabled 16 Dec 2026: import { AdSlot } from "../components/AdSlot";
+import { Block, Html } from "../components/OSWindow";
 import { Scanner } from "../components/Scanner";
 import { Seo } from "../components/Seo";
 import { homeContent as c } from "../content/content";
