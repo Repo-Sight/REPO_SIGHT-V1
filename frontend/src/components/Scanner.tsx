@@ -10,9 +10,9 @@ const FILE_ACCEPT = ".cpp,.cc,.cxx,.c,.h,.hpp,.py,.java,.ts,.tsx,.js,.jsx,.mjs,.
 const inputClass =
   "w-full rounded-md border border-line bg-white px-3 py-2.5 font-mono text-sm shadow-soft-sm placeholder:text-ink/50";
 /**
- * Scan form. Both modes POST to our API, then navigate to /?scan=<id> (the same
- * URL shape existing shared reports already use). Works anonymously; private
- * repos need a GitHub sign-in.
+- Scan form. Both modes POST to our API, then navigate to /?scan=<id> (the same
+- URL shape existing shared reports already use). Works anonymously; private
+- repos need a GitHub sign-in.
  */
 export function Scanner() {
   const navigate = useNavigate();
@@ -24,6 +24,7 @@ export function Scanner() {
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quotaHit, setQuotaHit] = useState(false);
   const [privateScan, setPrivateScan] = useState(false);
   const [reconnect, setReconnect] = useState(false);
   async function onReconnect() {
@@ -40,6 +41,7 @@ export function Scanner() {
       return;
     }
     setError(null);
+    setQuotaHit(false);
     setFilename(file.name);
     setContent(await file.text());
   }
@@ -48,6 +50,7 @@ export function Scanner() {
     e.preventDefault();
     if (busy) return;
     setError(null);
+    setQuotaHit(false);
     setReconnect(false);
 
     if (mode === "repo") {
@@ -87,6 +90,7 @@ export function Scanner() {
         navigate({ pathname: "/", search: `?scan=${encodeURIComponent(scanId)}` });
     } catch (err) {
       if (err instanceof ApiError && err.code === "github_reauth") setReconnect(true);
+      setQuotaHit(err instanceof ApiError && err.code === "quota_exceeded");
       setError(err instanceof ApiError ? err.message : "Analysis failed. Please try again.");
       setBusy(false);
     }
@@ -214,6 +218,11 @@ export function Scanner() {
         <p role="alert" className="rounded-md border border-line bg-rose/25 px-3 py-2 text-sm font-semibold">
           {error}
         </p>
+      ) : null}
+      {quotaHit ? (
+        <a href="/pricing.html" className="rs-btn rs-btn-ghost">
+          See plans
+        </a>
       ) : null}
       {reconnect ? (
         <button type="button" className="rs-btn rs-btn-ghost" onClick={() => void onReconnect()}>
