@@ -1,9 +1,6 @@
 import { ApiError } from "./api";
 import { authHeaders, getSupabase } from "./supabase";
 
-/** Repositories one user may watch. Must equal MAX_WATCHES_PER_USER in api/_lib/watch.js (scripts/watch.test.mjs checks). */
-export const MAX_WATCHES = 5;
-
 /** The repos ("owner/name", lower case) the signed-in user gets email alerts for. Row Level Security limits the rows to the user's own. */
 export async function listWatches(): Promise<string[]> {
   const sb = await getSupabase();
