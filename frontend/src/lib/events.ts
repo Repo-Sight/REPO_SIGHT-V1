@@ -1,7 +1,7 @@
 /**
- * Phase 0 usage events (retention baseline). Fire-and-forget: a tracking failure must never
- * affect the page. The server decides what is stored; sign_in needs a valid access token,
- * and scan_completed is recorded server-side, not from the browser.
+- Phase 0 usage events (retention baseline). Fire-and-forget: a tracking failure must never
+- affect the page. The server decides what is stored; sign_in needs a valid access token,
+- and scan_completed is recorded server-side, not from the browser.
  */
 export function trackBadgeCopied(scanId: string): void {
   send({ name: "badge_copied", scanId });
@@ -12,11 +12,11 @@ export function trackSignIn(accessToken: string): void {
 }
 
 /**
- * Free demand test for a paid plan: one click on "Notify me about Pro". No email address is collected and
- * nothing is charged. A signed-in visitor sends the access token so the server can count people, not clicks.
+- Free demand test for a paid plan: one click on "Notify me about Pro". No email address is collected and
+- nothing is charged. A signed-in visitor sends the access token so the server can count people, not clicks.
  */
-export function trackProInterest(src: "report" | "digest", accessToken?: string): void {
-  send({ name: "pro_interest", src }, accessToken);
+export function trackProInterest(src: "report" | "digest" | "pricing", accessToken?: string, plan?: "developer" | "pro"): void {
+  send({ name: "pro_interest", src, ...(plan ? { plan } : {}) }, accessToken);
 }
 
 /** The weekly digest links to /?pro=digest: count that arrival once per browser tab session. */
