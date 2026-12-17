@@ -21,6 +21,7 @@
 
 import { handleBaseline } from "../_lib/baseline.js";
 import { handleUnsubscribe, handleWatch } from "../_lib/watch.js";
+import { handlePlan } from "../_lib/plans.js";
 import { getSupabase, getUserFromRequest } from "../_lib/supabase.js";
 import { enrichReport } from "../_lib/enrich.js";
 import { getRepoLatest, parseRepoParams } from "../_lib/repoLatest.js";
@@ -54,6 +55,8 @@ export default async function handler(req, res) {
   if (scanId === "baseline") return handleBaseline(req, res);
   // Email alerts (item 6): same reason, same route.
   if (scanId === "watch") return handleWatch(req, res);
+  // GET /api/scans/plan: the caller's plan, today's usage and the price list (api/_lib/plans.js).
+  if (scanId === "plan") return handlePlan(req, res);
   if (scanId === "unsubscribe") return handleUnsubscribe(req, res);
   // GET /api/scans/latest?owner=<o>&repo=<r> (the repo scorecard): resolves to the latest PUBLIC
   // scan of that repo, then goes through exactly the same checks below.
