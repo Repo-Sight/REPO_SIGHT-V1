@@ -3,6 +3,7 @@ import type { AppSpec } from "../lib/apps";
 import { useDesktop } from "../lib/desktopContext";
 import { DemoReport } from "./DemoReport";
 import { PageBody } from "../pages/ContentPage";
+import { PricingActions } from "./PricingActions";
 import { HomeBody } from "../pages/Home";
 import { ReportView } from "./ReportView";
 import { ScoreCard } from "./Scorecard";
@@ -35,7 +36,12 @@ function WindowContentImpl({ spec, focused }: { spec: AppSpec; focused: boolean 
       );
       break;
     default:
-      body = spec.entry ? <PageBody entry={spec.entry} /> : null;
+      body = spec.entry ? (
+        <>
+          <PageBody entry={spec.entry} />
+          {spec.entry.path === "/pricing.html" ? <PricingActions /> : null}
+        </>
+      ) : null;
   }
 
   return (
