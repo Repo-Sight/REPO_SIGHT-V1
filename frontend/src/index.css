@@ -1369,3 +1369,8 @@
     box-shadow: none !important;
   }
 }
+
+/* Plans table on /pricing.html */
+.rs-legal table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+.rs-legal th, .rs-legal td { border: 1px solid var(--color-ink); padding: 0.4rem 0.6rem; text-align: left; }
+.rs-legal thead th { background: rgba(0, 0, 0, 0.05); }
