@@ -55,7 +55,7 @@ for (const file of files) {
   if (!title) problems.push("empty <title>");
   else if (title.length > 70) warnings.push(`title ${title.length} chars (>70)`);
   if (!desc) problems.push("missing meta description");
-  if (!html.includes('name="google-adsense-account"')) problems.push("missing adsense account meta");
+  // AdSense disabled 16 Dec 2026: if (!html.includes('name="google-adsense-account"')) problems.push("missing adsense account meta");
 
   if (is404) {
     if (!/noindex/i.test(robots)) problems.push("404 page must be noindex");
