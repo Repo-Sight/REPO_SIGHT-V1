@@ -151,3 +151,17 @@ test("pro_interest: anonymous click is stored with a known src, user id only fro
   await handleEvent(post({ name: "pro_interest", src: "<script>" }), fakeRes(), { supabase: odd });
   assert.deepEqual(odd.rows[0].row.meta, { src: "other" });
 });
+
+test("pro_interest: accepts pricing src and keeps only developer or pro plan", async () => {
+  for (const plan of ["developer", "pro"]) {
+    const sb = fakeSupabase();
+    const res = fakeRes();
+    await handleEvent(post({ name: "pro_interest", src: "pricing", plan }), res, { supabase: sb });
+    assert.equal(res.code, 204);
+    assert.deepEqual(sb.rows[0].row.meta, { src: "pricing", plan });
+  }
+
+  const badPlan = fakeSupabase();
+  await handleEvent(post({ name: "pro_interest", src: "pricing", plan: "enterprise" }), fakeRes(), { supabase: badPlan });
+  assert.deepEqual(badPlan.rows[0].row.meta, { src: "pricing" });
+});
