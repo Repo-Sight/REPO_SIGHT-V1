@@ -312,10 +312,10 @@
     "file": "privacy.html",
     "kind": "legal",
     "title": "Privacy Policy — REPO-SIGHT",
-    "description": "How REPO-SIGHT handles repository URLs, analysis data, and advertising cookies.",
+    "description": "How REPO-SIGHT handles repository URLs, analysis data, and sign in.",
     "canonical": "https://www.repo-sight.com/privacy.html",
     "ogTitle": "Privacy Policy — REPO-SIGHT",
-    "ogDescription": "How REPO-SIGHT handles repository URLs, analysis data, and advertising cookies.",
+    "ogDescription": "How REPO-SIGHT handles repository URLs, analysis data, and sign in.",
     "robots": "index, follow"
   },
   {
