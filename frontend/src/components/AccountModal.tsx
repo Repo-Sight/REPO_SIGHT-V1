@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { isRepoKey } from "../lib/api";
 import { useAuth, type AuthMode } from "../lib/authContext";
 import { listMyScans, type ScanRow } from "../lib/history";
+import { PlanSummary } from "./PlanSummary";
 import { DialogWindow } from "./DialogWindow";
 import { RescanButton } from "./RescanButton";
 
@@ -195,6 +196,7 @@ function SignedIn({
         </p>
       ) : null}
       <p className="break-all font-mono text-xs">{[login ? `@${login}` : null, email].filter(Boolean).join(" · ") || "Signed in"}</p>
+      <PlanSummary />
       <section aria-labelledby="rs-myscans">
         <h3 id="rs-myscans" className="font-mono text-sm font-black">
           My scans
