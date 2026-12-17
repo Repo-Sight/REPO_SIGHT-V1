@@ -11,14 +11,14 @@
 //   * Opt-in only, one repo at a time, PUBLIC repos only: a repo can be watched only when it has a
 //     public scan on REPO-SIGHT (a repo_latest row). Private repos never get one, and a private
 //     repo cannot be rescanned without a GitHub token, which is never stored.
-//   * At most MAX_WATCHES_PER_USER repos per user: each one is a weekly rescan on a free-tier server.
+//   * At most PLANS[plan].watches repos per user (1 Free, 5 Developer, 15 Pro; api/_lib/plans.js): each one is
+//     a weekly rescan on a free-tier server.
 //   * Every email carries a one-click unsubscribe link built on a random per-user token. GET shows a
 //     confirmation page only (link scanners prefetch GET links); POST does the unsubscribing, which is
 //     also what mail clients send for List-Unsubscribe-Post.
 import { getSupabase, getUserFromRequest } from "./supabase.js";
 import { getRepoLatest, parseRepoParams } from "./repoLatest.js";
-
-export const MAX_WATCHES_PER_USER = 5;
+import { PLANS, getPlanForUser, nextPlan } from "./plans.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,10 +35,10 @@ export function parseWatchRepo(value) {
 }
 
 /**
- * POST   /api/scans/watch   body { "repo": "owner/name" }   start watching (idempotent)
- * DELETE /api/scans/watch?repo=owner/name                   stop watching
- * Header: Authorization: Bearer <Supabase access token>   (required for both)
- * Reading the switch needs no endpoint: the browser reads its own rows (Row Level Security).
+- POST   /api/scans/watch   body { "repo": "owner/name" }   start watching (idempotent)
+- DELETE /api/scans/watch?repo=owner/name                   stop watching
+- Header: Authorization: Bearer <Supabase access token>   (required for both)
+- Reading the switch needs no endpoint: the browser reads its own rows (Row Level Security).
  */
 export async function handleWatch(req, res, deps = {}) {
   res.setHeader("Cache-Control", "no-store");
@@ -80,8 +80,19 @@ export async function handleWatch(req, res, deps = {}) {
     const { data: mine, error: listErr } = await supabase.from("repo_watches").select("repo_key").eq("user_id", user.id);
     if (listErr) throw listErr;
     const watching = new Set((mine ?? []).map((r) => r.repo_key));
-    if (!watching.has(key) && watching.size >= MAX_WATCHES_PER_USER) {
-      return fail(res, 422, `You can watch up to ${MAX_WATCHES_PER_USER} repositories. Stop watching one first.`);
+    if (!watching.has(key)) {
+      const plan = await getPlanForUser(supabase, user.id);
+      const limit = PLANS[plan].watches;
+      if (watching.size >= limit) {
+        const up = nextPlan(plan);
+        const noun = limit === 1 ? "repository" : "repositories";
+        const hint = up ? ` ${PLANS[up].label} can watch ${PLANS[up].watches}.` : "";
+        res.status(422).json({
+          code: "watch_limit", plan, limit, upgradeTo: up,
+          error: `Your ${PLANS[plan].label} plan can watch up to ${limit} ${noun}. Stop watching one first.${hint}`,
+        });
+        return;
+      }
     }
 
     // Created on first use; an existing row keeps its token and its last-digest time.
@@ -120,10 +131,10 @@ function page(res, status, title, bodyHtml) {
 }
 
 /**
- * GET  /api/scans/unsubscribe?t=<token>   confirmation page (changes nothing)
- * POST /api/scans/unsubscribe?t=<token>   stop every REPO-SIGHT email alert for that user
- * The token is random, per user, and only ever sent inside that user's own emails. An unknown token
- * gets the same answer as a known one, so the page cannot be used to probe for tokens.
+- GET  /api/scans/unsubscribe?t=<token>   confirmation page (changes nothing)
+- POST /api/scans/unsubscribe?t=<token>   stop every REPO-SIGHT email alert for that user
+- The token is random, per user, and only ever sent inside that user's own emails. An unknown token
+- gets the same answer as a known one, so the page cannot be used to probe for tokens.
  */
 export async function handleUnsubscribe(req, res, deps = {}) {
   if (req.method !== "GET" && req.method !== "POST") {
