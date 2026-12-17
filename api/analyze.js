@@ -25,6 +25,7 @@ import { getSupabase, getUserFromRequest, recordUserScan } from "./_lib/supabase
 import { recordEvent, repoKey } from "./_lib/events.js";
 import { recordRepoLatest } from "./_lib/repoLatest.js";
 import { recordScanHistory } from "./_lib/scanHistory.js";
+import { enforceDailyLimit, releaseUsage, shouldRefund } from "./_lib/plans.js";
 import { ENGINE_VERSION } from "./_lib/engineVersion.js";
 import {
   parseGithubUrl,
@@ -242,7 +243,7 @@ async function runPipeline({
   // turning a working scan into an error for the user.
   if (user) {
     try {
-      await recordUserScan(supabase, user.id, scanId, payload);
+      await recordUserScan(supabase, user.id, scanId, payload, user.fullReportsKept);
     } catch (historyErr) {
       console.error("recordUserScan failed (scan itself still succeeded):", historyErr);
     }
@@ -424,6 +425,7 @@ export default async function handler(req, res) {
   // Aborted by withDeadline() on timeout so a slow scan stops writing to /tmp.
   const controller = new AbortController();
   let pipelinePromise = null;
+  let quota = null;
 
   try {
     const supabase = getSupabase();
@@ -440,6 +442,11 @@ export default async function handler(req, res) {
       return;
     }
 
+    // Daily scan limit for the caller's plan (api/_lib/plans.js). Sends the 429 itself when used up.
+    quota = await enforceDailyLimit({ req, res, supabase, user, kind: "scan" });
+    if (!quota.ok) return;
+    if (user) user.fullReportsKept = quota.limits.fullReportsKept;
+
     await mkdir(srcDir, { recursive: true });
 
     const coverageReport = req.body?.coverageReport;
@@ -450,10 +457,12 @@ export default async function handler(req, res) {
       signal: controller.signal, startedAt,
     });
     const result = await withDeadline(pipelinePromise, OVERALL_TIMEOUT_MS, controller);
+    if (shouldRefund(result.status)) await releaseUsage(supabase, quota);
     res.status(result.status).json(result.body);
   } catch (err) {
     console.error("Analyze error:", err);
     const { status, body } = classifyError(err);
+    if (quota?.ok && shouldRefund(status)) await releaseUsage(getSupabase(), quota);
     res.status(status).json(body);
   } finally {
     // If the deadline fired, the pipeline is still tearing down. Give it a
