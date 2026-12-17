@@ -11,6 +11,11 @@
     <priority>0.4</priority>
   </url>
   <url>
+    <loc>https://www.repo-sight.com/pricing.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
     <loc>https://www.repo-sight.com/privacy.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
