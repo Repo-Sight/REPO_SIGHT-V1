@@ -1,0 +1,207 @@
+// api/_lib/plans.js
+//
+// Paid plans (V3 plan, section 10): the one place that says what each plan gets, who is on which
+// plan, and how many scans and AI explanations a visitor has left today.
+//
+// Plain imported module, not a route (no default export, so Vercel does not count it as a function).
+// GET /api/scans/plan is served from api/scans/[scanId].js, like watch and baseline, because Vercel
+// Hobby allows 12 functions per deployment and 11 are in use.
+//
+// Rules:
+//   * Everything that is free today stays free. Plans change only HOW MUCH: scans per day, AI
+//     explanations per day, full reports kept, watched repositories.
+//   * Monthly billing only. There is no annual price anywhere.
+//   * DAILY_LIMITS=0 in the environment turns the daily limits off (plans still decide history and watches).
+//     Use it in Production until checkout is live, and as an emergency off switch.
+//   * The meter fails OPEN: if the usage table is missing or Supabase hiccups, the request is
+//     allowed and the problem is logged. A broken meter must never take scanning down.
+//   * A signed-out visitor is metered by a salted hash of the IP address. The address itself is
+//     never stored.
+//   * Entitlements come from the user_plans table, which only verified billing webhooks write.
+import { createHash } from "node:crypto";
+import { getSupabase, getUserFromRequest } from "./supabase.js";
+
+export const PLAN_ORDER = ["free", "developer", "pro"];
+
+export const PLANS = {
+  // Not a plan anyone buys: the limits for a visitor who is not signed in.
+  anonymous: { label: "Signed out", priceMonthlyUsd: 0, scansPerDay: 1, explainsPerDay: 0, fullReportsKept: 0, watches: 0 },
+  free:      { label: "Free",      priceMonthlyUsd: 0,     scansPerDay: 1,  explainsPerDay: 5,  fullReportsKept: 5,  watches: 1 },
+  developer: { label: "Developer", priceMonthlyUsd: 5.99,  scansPerDay: 5,  explainsPerDay: 15, fullReportsKept: 25, watches: 5 },
+  pro:       { label: "Pro",       priceMonthlyUsd: 12.99, scansPerDay: 25, explainsPerDay: 50, fullReportsKept: 25, watches: 15 },
+};
+
+// A subscription in one of these states still gets its plan. past_due is the billing provider
+// retrying the card: the customer keeps the plan meanwhile.
+const ENTITLED_STATUSES = new Set(["active", "trialing", "past_due"]);
+// After the paid period ends, keep the plan this long in case the renewal webhook is late.
+const GRACE_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** Row of user_plans (or null) -> "free" | "developer" | "pro". Anything unexpected means free. */
+export function effectivePlan(row, now = Date.now()) {
+  if (!row || !PLAN_ORDER.includes(row.plan)) return "free";
+  if (!ENTITLED_STATUSES.has(row.status)) return "free";
+  if (row.current_period_end) {
+    const end = Date.parse(row.current_period_end);
+    if (Number.isFinite(end) && end + GRACE_MS < now) return "free";
+  }
+  return row.plan;
+}
+
+/** The plan a signed-in user is on. Falls back to free (and logs) if the table cannot be read. */
+export async function getPlanForUser(supabase, userId) {
+  try {
+    const { data, error } = await supabase
+      .from("user_plans")
+      .select("plan, status, current_period_end")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw error;
+    return effectivePlan(data);
+  } catch (err) {
+    console.error("plan lookup failed, treating as free:", err?.message ?? err?.code ?? "unknown");
+    return "free";
+  }
+}
+
+/** Next plan up, for the upgrade hint. null when there is nothing above. */
+export function nextPlan(name) {
+  if (name === "anonymous") return "developer";
+  const i = PLAN_ORDER.indexOf(name);
+  return i >= 0 && i < PLAN_ORDER.length - 1 ? PLAN_ORDER[i + 1] : null;
+}
+
+const KIND_LIMIT = { scan: "scansPerDay", explain: "explainsPerDay" };
+const KIND_WORD = { scan: "scan", explain: "AI explanation" };
+
+/** Who a request counts against: the user, or a salted hash of the caller's IP. */
+export function usageSubject(req, user) {
+  if (user?.id) return `u:${user.id}`;
+  const h = req?.headers ?? {};
+  const raw = h["x-vercel-forwarded-for"] || h["x-forwarded-for"] || req?.socket?.remoteAddress || "";
+  const ip = String(raw).split(",")[0].trim() || "unknown";
+  const salt = process.env.USAGE_HASH_SALT || process.env.SUPABASE_SERVICE_ROLE_KEY || "repo-sight";
+  return "ip:" + createHash("sha256").update(`${salt}|${ip}`).digest("hex").slice(0, 32);
+}
+
+export function nextResetAt(now = Date.now()) {
+  const d = new Date(now);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString();
+}
+
+/** Atomically uses one. Fails open (allowed, tracked: false) when the meter is unavailable. */
+export async function consumeUsage(supabase, { subject, kind, limit }) {
+  try {
+    const { data, error } = await supabase.rpc("consume_usage", { p_subject: subject, p_kind: kind, p_limit: limit });
+    if (error) throw error;
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || typeof row.allowed !== "boolean") throw new Error("unexpected consume_usage result");
+    return { allowed: row.allowed, used: Number(row.used) || 0, tracked: true };
+  } catch (err) {
+    console.error("usage meter unavailable, allowing the request:", err?.message ?? err?.code ?? "unknown");
+    return { allowed: true, used: null, tracked: false };
+  }
+}
+
+/** Gives one back. Never throws. */
+export async function releaseUsage(supabase, quota) {
+  if (!quota?.ok || !quota.tracked) return;
+  try {
+    await supabase.rpc("release_usage", { p_subject: quota.subject, p_kind: quota.kind });
+  } catch (_) {
+    /* a lost refund costs one scan, never worth failing the request */
+  }
+}
+
+// A failed request gives its use back, unless it burned real compute (timeout, too large, 422 which
+// the scan routes use for "could not analyze"): otherwise a hostile repo could be retried forever.
+const NO_REFUND = new Set([408, 413, 422, 504]);
+export function shouldRefund(status) {
+  return status >= 400 && !NO_REFUND.has(status);
+}
+
+/**
+ * Counts one use of `kind` ("scan" | "explain") against the caller's plan.
+ * Returns { ok: true, subject, kind, plan, limits, used, tracked } when allowed (and sets
+ * X-Quota-* headers), or sends the 429 itself and returns { ok: false }.
+ * The caller refunds with releaseUsage() if the work then fails (see shouldRefund).
+ */
+export async function enforceDailyLimit({ req, res, supabase, user, kind }) {
+  const plan = user ? await getPlanForUser(supabase, user.id) : "anonymous";
+  const limits = PLANS[plan];
+  const limit = limits[KIND_LIMIT[kind]];
+  const subject = usageSubject(req, user);
+  if (process.env.DAILY_LIMITS === "0") return { ok: true, subject, kind, plan, limits, used: null, tracked: false };
+  const r = await consumeUsage(supabase, { subject, kind, limit });
+
+  if (!r.allowed) {
+    const resetAt = nextResetAt();
+    const retryAfter = Math.max(1, Math.ceil((Date.parse(resetAt) - Date.now()) / 1000));
+    const up = nextPlan(plan);
+    const word = KIND_WORD[kind];
+    const plural = limit === 1 ? word : `${word}s`;
+    const hint = up ? ` ${PLANS[up].label} allows ${PLANS[up][KIND_LIMIT[kind]]} a day.` : "";
+    res.setHeader?.("Retry-After", String(retryAfter));
+    res.status(429).json({
+      code: "quota_exceeded",
+      kind,
+      plan,
+      limit,
+      used: r.used,
+      resetAt,
+      upgradeTo: up,
+      error: `You have used your ${limit} ${plural} for today. The limit resets at 00:00 UTC.${hint}`,
+    });
+    return { ok: false };
+  }
+
+  res.setHeader?.("X-Quota-Plan", plan);
+  res.setHeader?.("X-Quota-Limit", String(limit));
+  if (r.used !== null) res.setHeader?.("X-Quota-Used", String(r.used));
+  return { ok: true, subject, kind, plan, limits, used: r.used, tracked: r.tracked };
+}
+
+// ---- GET /api/scans/plan ----------------------------------------------------------------------------
+
+/** What the signed-in (or signed-out) caller is on, what they have used today, and the price list. */
+export async function handlePlan(req, res, deps = {}) {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method !== "GET") {
+    res.setHeader("Allow", "GET");
+    res.status(405).json({ error: "Method not allowed. Use GET." });
+    return;
+  }
+  try {
+    const supabase = deps.supabase ?? getSupabase();
+    const user = await getUserFromRequest(req, supabase);
+    const plan = user ? await getPlanForUser(supabase, user.id) : "anonymous";
+
+    let usage = null;
+    try {
+      const day = new Date().toISOString().slice(0, 10);
+      const { data, error } = await supabase
+        .from("usage_daily")
+        .select("kind, n")
+        .eq("subject", usageSubject(req, user))
+        .eq("day", day);
+      if (error) throw error;
+      usage = { scan: 0, explain: 0 };
+      for (const row of data ?? []) if (row.kind in usage) usage[row.kind] = row.n;
+    } catch (err) {
+      console.error("usage read failed:", err?.message ?? err?.code ?? "unknown");
+    }
+
+    res.status(200).json({
+      signedIn: Boolean(user),
+      plan,
+      limits: PLANS[plan],
+      usage,
+      resetAt: nextResetAt(),
+      plans: PLAN_ORDER.map((name) => ({ name, ...PLANS[name] })),
+      billing: "monthly",
+    });
+  } catch (err) {
+    console.error("plan failed:", err?.message ?? err?.code ?? "unknown");
+    res.status(500).json({ error: "Could not load your plan. Please try again." });
+  }
+}
