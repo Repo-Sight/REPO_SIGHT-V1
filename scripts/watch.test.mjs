@@ -37,7 +37,7 @@ function fakeSupabase({ user = USER, mine = [], plan = null, prefsRow = { user_i
       }
       if (table === "user_plans") {
         return {
-          select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: plan ? { plan } : null, error: null }) }) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: plan ? { plan, status: "active", current_period_end: null } : null, error: null }) }) }),
         };
       }
       assert.equal(table, "digest_prefs");
