@@ -22,6 +22,11 @@ The analyser has 152 rules across the nine languages (76 are security-specific).
 
 The Action (`action.yml`, `action/`) scans the pull request head and its base on the runner and comments the score change. A `repo-sight.yml` in the repository root turns it into a pass or fail check: score floor, no new critical findings, no new dependency cycles, function-length limit, rule overrides and ignored paths. See `docs/gates.md`. When the change touches one of the repository's top hotspots (complexity x how often the file changes), the comment shows it as "debt interest" (`docs/hotspots.md`). When the change adds or grows a dependency cycle (files that depend on each other; read from all six languages, see the table in `docs/cycles.md`), the comment shows the loop (`docs/cycles.md`). `mcp/server.mjs` is an MCP server so a coding agent can run `scan` and `verify_fix` on your machine, with nothing uploaded (`docs/mcp.md`). The gate and hotspot logic is in `action/lib/gates.mjs` and runs only in the Action: it adds no serverless function.
 
+## Paid plans
+
+Free, Developer ($5.99 a month) and Pro ($12.99 a month) differ only in how much you can do each day: scans, AI explanations, full reports kept and repositories with email alerts. Everything that is free stays free; billing is monthly only. The limits and the provider-neutral billing core are built (`api/_lib/plans.js`, `api/_lib/billing.js`); checkout waits for the choice of billing provider. Daily limits are off in Production while `DAILY_LIMITS=0`. See `docs/plans.md`.
+
+
 ## Repository layout
 
 | Path | What it holds |
