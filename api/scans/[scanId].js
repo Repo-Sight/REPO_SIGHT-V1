@@ -4,6 +4,7 @@
 // POST|DELETE /api/scans/baseline (set or clear a baseline; handled by api/_lib/baseline.js)
 // POST|DELETE /api/scans/watch (email alerts for a repo) and GET|POST /api/scans/unsubscribe
 //   (handled by api/_lib/watch.js)
+// POST /api/scans/checkout | cancel-plan | razorpay-webhook (paid plans; handled by api/_lib/billingRoutes.js)
 //
 // format=sarif  SARIF 2.1.0 (GitHub code scanning, coding agents); format=json  the report with
 // repo-relative paths. Both go through exactly the same access check as the plain report.
@@ -21,6 +22,7 @@
 
 import { handleBaseline } from "../_lib/baseline.js";
 import { handleUnsubscribe, handleWatch } from "../_lib/watch.js";
+import { handleCancel, handleCheckout, handleWebhook } from "../_lib/billingRoutes.js";
 import { handlePlan } from "../_lib/plans.js";
 import { getSupabase, getUserFromRequest } from "../_lib/supabase.js";
 import { enrichReport } from "../_lib/enrich.js";
@@ -58,6 +60,10 @@ export default async function handler(req, res) {
   // GET /api/scans/plan: the caller's plan, today's usage and the price list (api/_lib/plans.js).
   if (scanId === "plan") return handlePlan(req, res);
   if (scanId === "unsubscribe") return handleUnsubscribe(req, res);
+  // Paid plans (api/_lib/billingRoutes.js): Razorpay checkout, cancel, and the signed webhook.
+  if (scanId === "checkout") return handleCheckout(req, res);
+  if (scanId === "cancel-plan") return handleCancel(req, res);
+  if (scanId === "razorpay-webhook") return handleWebhook(req, res);
   // GET /api/scans/latest?owner=<o>&repo=<r> (the repo scorecard): resolves to the latest PUBLIC
   // scan of that repo, then goes through exactly the same checks below.
   const wantsLatest = scanId === "latest";
