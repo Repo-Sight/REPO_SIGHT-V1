@@ -27,7 +27,8 @@ A signed-out visitor gets the Free limits, counted per salted hash of the IP add
 | Checkout, cancel and the signed webhook (`POST /api/scans/checkout`, `/cancel-plan`, `/razorpay-webhook`, served by `api/scans/[scanId].js`) | `api/_lib/billingRoutes.js` |
 | Razorpay Checkout window, cancel call | `frontend/src/lib/billing.ts` |
 | Tables and SQL functions | `supabase/migrations/20261217_plans.sql`, `20261219_billing_core.sql`, `20261220_razorpay.sql` |
-| Pricing page (subscribe buttons once checkout is open), "Your plan" box with Cancel, quota message | `frontend/src/content/pages/pricing.html`, `PricingActions.tsx`, `PlanSummary.tsx`, `Scanner.tsx` |
+| Pricing page (subscribe buttons once checkout is open), "Your plan" box (every limit, used today, Cancel), quota message | `frontend/src/content/pages/pricing.html`, `PricingActions.tsx`, `PlanSummary.tsx`, `Scanner.tsx` |
+| Header Upgrade button (signed out, Free, Developer; hidden on Pro), usage meter under the scan button, Upgrade link on a spent explain limit | `UpgradeButton.tsx` (mounted in `Taskbar.tsx`), `QuotaNote.tsx`, `ReportView.tsx` |
 | Cancellation and refund policy, terms, privacy | `frontend/src/content/pages/refund.html`, `terms.html`, `privacy.html` |
 
 The GitHub Action and CLI run on the user's machine and are never counted. `analyze-diff` (patch verify) is not metered; it is bounded by its size limits (and by the Vercel Firewall rate limit, if you have set one).
@@ -36,7 +37,7 @@ The GitHub Action and CLI run on the user's machine and are never counted. `anal
 
 | Variable | Effect |
 | --- | --- |
-| `DAILY_LIMITS=0` | Turns the daily limits off. Plans still decide history and watches. Keep it set in Production until checkout is live (otherwise today's free users drop to 1 scan a day with nothing to buy), and use it as the emergency off switch. |
+| `DAILY_LIMITS=0` | Turns the daily limits off. Plans still decide history and watches. Keep it set in Production until checkout is live (otherwise today's free users drop to 1 scan a day with nothing to buy), and use it as the emergency off switch. `GET /api/scans/plan` reports `enforced: false` while it is set, and the browser then hides the "x of y used" meters. **To make the Free, Developer and Pro limits bite in Production, delete this variable and redeploy.** |
 | `USAGE_HASH_SALT` | Salt for the signed-out IP hash. Falls back to the service key, then to a fixed string. Set a long random value in Production. |
 
 The meter fails open: a missing table or a Supabase error logs and lets the request through. A refund is given back for failures that did no real work (see `shouldRefund`).
