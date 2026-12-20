@@ -224,6 +224,8 @@ export async function handlePlan(req, res, deps = {}) {
       resetAt: nextResetAt(),
       plans: PLAN_ORDER.map((name) => ({ name, ...PLANS[name] })),
       billing: "monthly",
+      // false while DAILY_LIMITS=0: the browser then shows no "x of y used" meter, because nothing is being counted.
+      enforced: process.env.DAILY_LIMITS !== "0",
       // true only when Razorpay checkout AND its webhook are fully configured (api/_lib/razorpay.js).
       checkout: razorpayConfig(deps.env ?? process.env).enabled,
       subscription,
