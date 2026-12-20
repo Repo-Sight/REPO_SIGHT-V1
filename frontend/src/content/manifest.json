@@ -33,6 +33,17 @@
     "robots": "index, follow"
   },
   {
+    "path": "/refund.html",
+    "file": "refund.html",
+    "kind": "legal",
+    "title": "Cancellation and Refund Policy | REPO-SIGHT",
+    "description": "How to cancel a REPO-SIGHT paid plan, when we refund, what happens when you switch plans or a payment fails.",
+    "canonical": "https://www.repo-sight.com/refund.html",
+    "ogTitle": "Cancellation and Refund Policy | REPO-SIGHT",
+    "ogDescription": "Cancel any time, keep your plan to the end of the paid period, and a plain refund policy.",
+    "robots": "index, follow"
+  },
+  {
     "path": "/code-complexity-checker.html",
     "file": "code-complexity-checker.html",
     "kind": "tool",
@@ -576,10 +587,10 @@
     "file": "terms.html",
     "kind": "legal",
     "title": "Terms of Use — REPO-SIGHT",
-    "description": "Terms governing use of REPO-SIGHT's free code analysis service.",
+    "description": "Terms governing use of the REPO-SIGHT code analysis service, including paid plans.",
     "canonical": "https://www.repo-sight.com/terms.html",
     "ogTitle": "Terms of Use — REPO-SIGHT",
-    "ogDescription": "Terms governing use of REPO-SIGHT's free code analysis service.",
+    "ogDescription": "Terms governing use of the REPO-SIGHT code analysis service, including paid plans.",
     "robots": "index, follow"
   },
   {
