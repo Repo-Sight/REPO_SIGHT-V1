@@ -6,6 +6,7 @@ import { SITE } from "../site";
 import { AppIcon } from "./AppIcon";
 import { AuthMenu } from "./AuthMenu";
 import { StartMenu } from "./StartMenu";
+import { UpgradeButton } from "./UpgradeButton";
 
 /** Taskbar clock. Renders empty until mounted so prerendered HTML and first hydration match. */
 function Clock() {
@@ -92,9 +93,9 @@ function WindowList() {
 }
 
 /**
- * The taskbar: start menu button, brand, site links, one chip per open window
- * (click = focus / minimise / restore, middle-click = close, right-click = menu),
- * clock, sign-in, and a "show desktop" strip at the far right.
+- The taskbar: start menu button, brand, site links, one chip per open window
+- (click = focus / minimise / restore, middle-click = close, right-click = menu),
+- clock, sign-in, and a "show desktop" strip at the far right.
  */
 export function Taskbar({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuOpen: (v: boolean | ((p: boolean) => boolean)) => void }) {
   const d = useDesktop();
@@ -163,6 +164,7 @@ export function Taskbar({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuO
 
         <div className="ml-auto flex items-center gap-2 md:ml-0">
           <Clock />
+          <UpgradeButton />
           <AuthMenu />
           {/* Wrapper hides it on phones: the unlayered .rs-btn display rule would beat a `hidden` utility on the link itself. */}
           <span className="hidden sm:inline-block">
