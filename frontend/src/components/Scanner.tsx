@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { analyzeFile, analyzeRepo, ApiError, MAX_FILE_BYTES } from "../lib/api";
 import { useAuth } from "../lib/authContext";
+import { QuotaNote } from "./QuotaNote";
 import { githubProviderToken } from "../lib/supabase";
 type Mode = "repo" | "file";
 
@@ -25,6 +26,7 @@ export function Scanner() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [quotaHit, setQuotaHit] = useState(false);
+  const [quotaTick, setQuotaTick] = useState(0);
   const [privateScan, setPrivateScan] = useState(false);
   const [reconnect, setReconnect] = useState(false);
   async function onReconnect() {
@@ -91,6 +93,7 @@ export function Scanner() {
     } catch (err) {
       if (err instanceof ApiError && err.code === "github_reauth") setReconnect(true);
       setQuotaHit(err instanceof ApiError && err.code === "quota_exceeded");
+      setQuotaTick((n) => n + 1);
       setError(err instanceof ApiError ? err.message : "Analysis failed. Please try again.");
       setBusy(false);
     }
@@ -211,6 +214,8 @@ export function Scanner() {
          <p className="font-mono text-xs text-ink/70">Free. Sign-in is optional for public repos and required for private ones. Your code is never executed.</p>
       </div>
 
+      <QuotaNote refresh={quotaTick} />
+
       <p role="status" aria-live="polite" className="font-mono text-xs text-ink/70">
         {busy ? "Fetching and analyzing. Large repos can take up to a minute." : ""}
       </p>
@@ -220,8 +225,8 @@ export function Scanner() {
         </p>
       ) : null}
       {quotaHit ? (
-        <a href="/pricing.html" className="rs-btn rs-btn-ghost">
-          See plans
+        <a href="/pricing.html" className="rs-btn">
+          Upgrade for more scans
         </a>
       ) : null}
       {reconnect ? (
