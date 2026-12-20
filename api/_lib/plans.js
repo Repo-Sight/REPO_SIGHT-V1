@@ -20,6 +20,7 @@
 //   * Entitlements come from the user_plans table, which only verified billing webhooks write.
 import { createHash } from "node:crypto";
 import { getSupabase, getUserFromRequest } from "./supabase.js";
+import { razorpayConfig } from "./razorpay.js";
 
 export const PLAN_ORDER = ["free", "developer", "pro"];
 
@@ -121,10 +122,10 @@ export function shouldRefund(status) {
 }
 
 /**
- * Counts one use of `kind` ("scan" | "explain") against the caller's plan.
- * Returns { ok: true, subject, kind, plan, limits, used, tracked } when allowed (and sets
- * X-Quota-* headers), or sends the 429 itself and returns { ok: false }.
- * The caller refunds with releaseUsage() if the work then fails (see shouldRefund).
+- Counts one use of `kind` ("scan" | "explain") against the caller's plan.
+- Returns { ok: true, subject, kind, plan, limits, used, tracked } when allowed (and sets
+- X-Quota-* headers), or sends the 429 itself and returns { ok: false }.
+- The caller refunds with releaseUsage() if the work then fails (see shouldRefund).
  */
 export async function enforceDailyLimit({ req, res, supabase, user, kind }) {
   const plan = user ? await getPlanForUser(supabase, user.id) : "anonymous";
@@ -161,6 +162,28 @@ export async function enforceDailyLimit({ req, res, supabase, user, kind }) {
   return { ok: true, subject, kind, plan, limits, used: r.used, tracked: r.tracked };
 }
 
+/** The paid subscription a signed-in user has, for the plan box ("renews / ends on ..."). null for Free or on any error. */
+export async function getSubscriptionInfo(supabase, userId) {
+  try {
+    const { data, error } = await supabase
+      .from("user_plans")
+      .select("plan, status, current_period_end, cancel_requested_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data || effectivePlan(data) === "free") return null;
+    return {
+      plan: data.plan,
+      status: data.status,
+      currentPeriodEnd: data.current_period_end ?? null,
+      cancelRequestedAt: data.cancel_requested_at ?? null,
+    };
+  } catch (err) {
+    console.error("subscription lookup failed:", err?.message ?? err?.code ?? "unknown");
+    return null;
+  }
+}
+
 // ---- GET /api/scans/plan ----------------------------------------------------------------------------
 
 /** What the signed-in (or signed-out) caller is on, what they have used today, and the price list. */
@@ -191,6 +214,8 @@ export async function handlePlan(req, res, deps = {}) {
       console.error("usage read failed:", err?.message ?? err?.code ?? "unknown");
     }
 
+    const subscription = user && plan !== "free" ? await getSubscriptionInfo(supabase, user.id) : null;
+
     res.status(200).json({
       signedIn: Boolean(user),
       plan,
@@ -199,6 +224,9 @@ export async function handlePlan(req, res, deps = {}) {
       resetAt: nextResetAt(),
       plans: PLAN_ORDER.map((name) => ({ name, ...PLANS[name] })),
       billing: "monthly",
+      // true only when Razorpay checkout AND its webhook are fully configured (api/_lib/razorpay.js).
+      checkout: razorpayConfig(deps.env ?? process.env).enabled,
+      subscription,
     });
   } catch (err) {
     console.error("plan failed:", err?.message ?? err?.code ?? "unknown");
