@@ -759,6 +759,21 @@
 .rs-btn-ghost:active {
   box-shadow: 0 0 0 var(--color-line);
 }
+/* Header Upgrade button: ghost style so it does not compete with Sign up, with an accent edge and icon so it is easy to spot. */
+.rs-btn-upgrade {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-color: var(--color-sun-edge);
+  box-shadow: 0 2px 0 var(--color-sun-edge);
+}
+.rs-btn-upgrade svg {
+  color: var(--color-sun);
+  flex-shrink: 0;
+}
+.rs-btn-upgrade:hover {
+  box-shadow: 0 3px 0 var(--color-sun-edge);
+}
 
 /* ---------- ads, cookie banner, sticky CTA ---------- */
 
