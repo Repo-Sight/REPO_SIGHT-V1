@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { cancelPlan, formatDate } from "../lib/billing";
-import { fetchPlan, type PlanInfo } from "../lib/plan";
+import { fetchPlan, onPlanChanged, upgradeTarget, type PlanInfo } from "../lib/plan";
 
 /** "Your plan": the plan name and today's scans, the renewal or end date, and Cancel. Shows nothing if the plan cannot be loaded. */
 export function PlanSummary() {
@@ -11,9 +11,12 @@ export function PlanSummary() {
 
   useEffect(() => {
     let cancelled = false;
-    void fetchPlan().then((p) => !cancelled && setInfo(p));
+    const load = () => void fetchPlan().then((p) => !cancelled && setInfo(p));
+    load();
+    const off = onPlanChanged(load);
     return () => {
       cancelled = true;
+      off();
     };
   }, []);
 
@@ -34,17 +37,31 @@ export function PlanSummary() {
   }
 
   if (!info) return null;
-  const used = info.usage?.scan;
+  const counted = info.enforced !== false;
+  const usedScans = info.usage?.scan;
+  const usedExplains = info.usage?.explain;
+  const lim = info.limits;
+  const target = upgradeTarget(info.plan);
   const sub = info.subscription ?? null;
   const date = formatDate(sub?.currentPeriodEnd);
   const btn = "rounded-md border border-line bg-white px-3 py-1 font-mono text-xs font-bold hover:bg-chrome disabled:opacity-60";
   return (
     <section aria-label="Your plan" className="rounded-md border border-line bg-white p-3">
       <h3 className="font-mono text-sm font-black">Your plan: {info.limits.label}</h3>
+      <ul className="mt-1 text-sm">
+        <li>
+          Scans: {counted && usedScans !== undefined ? `${usedScans} of ${lim.scansPerDay} used today` : `${lim.scansPerDay} a day`}
+        </li>
+        <li>
+          AI explanations: {counted && usedExplains !== undefined ? `${usedExplains} of ${lim.explainsPerDay} used today` : `${lim.explainsPerDay} a day`}
+        </li>
+        <li>Full reports kept: {lim.fullReportsKept}</li>
+        <li>Repositories with email alerts: {lim.watches}</li>
+      </ul>
       <p className="mt-1 text-sm">
-        {used !== undefined ? `${used} of ${info.limits.scansPerDay}` : `${info.limits.scansPerDay} per day`} scans used today. The count resets at 00:00 UTC.{" "}
+        {counted ? "Daily counts reset at 00:00 UTC. " : ""}
         <a href="/pricing.html" className="font-bold underline">
-          See plans
+          {target ? `Upgrade to ${target === "pro" ? "Pro" : "Developer"}` : "See plans"}
         </a>
       </p>
       {sub ? (
