@@ -100,8 +100,8 @@ function asReport(data: Record<string, unknown>, status: number): ScanReport {
 export type ExportFormat = "sarif" | "json";
 
 /**
- * GET /api/scans/:id?format=sarif|json as a file body. Same access check as the report itself, so a
- * private scan exports only for its owner. Failures arrive as HTTP 200 + status FAILED, like fetchScan.
+- GET /api/scans/:id?format=sarif|json as a file body. Same access check as the report itself, so a
+- private scan exports only for its owner. Failures arrive as HTTP 200 + status FAILED, like fetchScan.
  */
 export async function fetchExport(scanId: string, format: ExportFormat): Promise<Blob> {
   let res: Response;
@@ -173,7 +173,7 @@ export async function explainFinding(ctx: ExplainContext, v: Violation, repoRela
         : typeof data.error === "string" && data.error
           ? data.error
           : "Could not generate an explanation.";
-    throw new ApiError(message, res.status);
+    throw new ApiError(message, res.status, typeof data.code === "string" ? data.code : undefined);
   }
   if (typeof data.explanation !== "string" || !data.explanation.trim()) {
     throw new ApiError("Could not generate an explanation.", res.status);
