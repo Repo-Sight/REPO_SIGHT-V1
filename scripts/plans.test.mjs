@@ -294,3 +294,37 @@ test("the pricing page shows exactly the numbers in plans.js", () => {
   assert.match(html, /no annual price/i, "monthly billing only is stated");
   assert.equal(/per year|yearly|\/yr/i.test(html), false);
 });
+
+test("GET /api/scans/plan says whether the daily limits are enforced (false only with DAILY_LIMITS=0)", async () => {
+  let res = fakeRes();
+  await handlePlan({ method: "GET", headers: {} }, res, { supabase: fakeSupabase() });
+  assert.equal(res.body.enforced, true);
+
+  process.env.DAILY_LIMITS = "0";
+  try {
+    res = fakeRes();
+    await handlePlan({ method: "GET", headers: {} }, res, { supabase: fakeSupabase() });
+    assert.equal(res.body.enforced, false);
+  } finally {
+    delete process.env.DAILY_LIMITS;
+  }
+});
+
+test("each plan's limits reach the browser and the page: Upgrade button, usage meter, explain upgrade link, plan box", () => {
+  const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  // The header button is mounted in the taskbar, links to the plans, and is hidden on Pro.
+  assert.match(read("frontend/src/components/Taskbar.tsx"), /<UpgradeButton \/>/);
+  const btn = read("frontend/src/components/UpgradeButton.tsx");
+  assert.match(btn, /href="\/pricing\.html"/);
+  assert.match(btn, /upgradeTarget\(plan\)/);
+  assert.match(btn, /if \(!target\) return null;/);
+  // The meter and the explain message offer the upgrade; the plan box lists every limit.
+  assert.match(read("frontend/src/components/Scanner.tsx"), /<QuotaNote refresh=\{quotaTick\} \/>/);
+  assert.match(read("frontend/src/components/ReportView.tsx"), /err\.code === "quota_exceeded"/);
+  assert.match(read("frontend/src/lib/api.ts"), /new ApiError\(message, res\.status, typeof data\.code === "string" \? data\.code : undefined\)/);
+  const box = read("frontend/src/components/PlanSummary.tsx");
+  for (const key of ["scansPerDay", "explainsPerDay", "fullReportsKept", "watches"]) assert.match(box, new RegExp(`lim\\.${key}`));
+  // A checkout or cancel refreshes them.
+  const billing = read("frontend/src/lib/billing.ts");
+  assert.ok((billing.match(/notifyPlanChanged\(\)/g) ?? []).length >= 3, "checkout (active, pending) and cancel signal a plan change");
+});
