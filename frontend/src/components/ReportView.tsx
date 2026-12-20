@@ -988,7 +988,7 @@ function TrendCallout({ report }: { report: ScanReport }) {
   return null;
 }
 
-type ExplainState = { kind: "idle" } | { kind: "loading" } | { kind: "done"; text: string } | { kind: "error"; message: string };
+type ExplainState = { kind: "idle" } | { kind: "loading" } | { kind: "done"; text: string } | { kind: "error"; message: string; quota: boolean };
 
 /** Only offered for repo scans (the server re-reads the file from GitHub) and findings with a real line. */
 function ExplainButton({ report, v }: { report: ScanReport; v: Violation }) {
@@ -1007,7 +1007,11 @@ function ExplainButton({ report, v }: { report: ScanReport; v: Violation }) {
       const text = await explainFinding({ repoOwner: repoOwner!, repoName: repoName!, repoBranch: repoBranch! }, v, relPath(v.path));
       setState({ kind: "done", text });
     } catch (err) {
-      setState({ kind: "error", message: err instanceof ApiError ? err.message : "Could not generate an explanation." });
+      setState({
+        kind: "error",
+        message: err instanceof ApiError ? err.message : "Could not generate an explanation.",
+        quota: err instanceof ApiError && err.code === "quota_exceeded",
+      });
     }
   }
 
@@ -1024,7 +1028,19 @@ function ExplainButton({ report, v }: { report: ScanReport; v: Violation }) {
         {state.kind === "done" ? (
           <p className="mt-1 whitespace-pre-wrap rounded-md border border-line bg-chrome p-2 text-xs leading-relaxed">{state.text}</p>
         ) : null}
-        {state.kind === "error" ? <p className="mt-1 text-xs font-semibold">{state.message}</p> : null}
+        {state.kind === "error" ? (
+          <p className="mt-1 text-xs font-semibold">
+            {state.message}
+            {state.quota ? (
+              <>
+                {" "}
+                <a href="/pricing.html" className="font-bold underline">
+                  See plans
+                </a>
+              </>
+            ) : null}
+          </p>
+        ) : null}
       </div>
     </div>
   );
