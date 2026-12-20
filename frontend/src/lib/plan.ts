@@ -1,6 +1,7 @@
 import { authHeaders } from "./supabase";
 
 export type PlanName = "anonymous" | "free" | "developer" | "pro";
+export type PaidPlan = "developer" | "pro";
 
 export interface PlanLimits {
   label: string;
@@ -18,6 +19,10 @@ export interface PlanInfo {
   limits: PlanLimits;
   usage: { scan: number; explain: number } | null;
   resetAt: string;
+  /** true only when checkout and its webhook are fully configured on the server. Missing on older servers: treat as false. */
+  checkout?: boolean;
+  /** The paid subscription of a signed-in paid user; null for Free. */
+  subscription?: { plan: PaidPlan; status: string; currentPeriodEnd: string | null; cancelRequestedAt: string | null } | null;
 }
 
 /** null when the plan cannot be loaded: every caller treats that as "show nothing", never as an error. */
