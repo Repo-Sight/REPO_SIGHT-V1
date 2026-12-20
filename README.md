@@ -24,7 +24,7 @@ The Action (`action.yml`, `action/`) scans the pull request head and its base on
 
 ## Paid plans
 
-Free, Developer ($5.99 a month) and Pro ($12.99 a month) differ only in how much you can do each day: scans, AI explanations, full reports kept and repositories with email alerts. Everything that is free stays free; billing is monthly only. The limits and the provider-neutral billing core are built (`api/_lib/plans.js`, `api/_lib/billing.js`); checkout waits for the choice of billing provider. Daily limits are off in Production while `DAILY_LIMITS=0`. See `docs/plans.md`.
+Free, Developer ($5.99 a month) and Pro ($12.99 a month) differ only in how much you can do each day: scans, AI explanations, full reports kept and repositories with email alerts. Everything that is free stays free; billing is monthly only. The limits, the provider-neutral billing core and Razorpay checkout are built (`api/_lib/plans.js`, `api/_lib/billing.js`, `api/_lib/razorpay.js`); checkout opens only when the Razorpay environment variables are set. Daily limits are off in Production while `DAILY_LIMITS=0`. See `docs/plans.md`.
 
 
 ## Repository layout
