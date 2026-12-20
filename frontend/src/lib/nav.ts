@@ -58,6 +58,7 @@ export const FOOTER_COLUMNS: { title: string; links: { href: string; label: stri
       { href: "/pricing.html", label: "Pricing" },
       { href: "/privacy.html", label: "Privacy Policy" },
       { href: "/terms.html", label: "Terms of Use" },
+      { href: "/refund.html", label: "Cancellation and Refunds" },
     ],
   },
   {
