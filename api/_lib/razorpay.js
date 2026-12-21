@@ -12,8 +12,8 @@
 //   RAZORPAY_KEY_ID           rzp_test_... or rzp_live_... (public: it is sent to the browser for Checkout)
 //   RAZORPAY_KEY_SECRET       server only
 //   RAZORPAY_WEBHOOK_SECRET   server only; the secret typed into the Razorpay webhook form
-//   RAZORPAY_PLAN_DEVELOPER   plan_...  the $5.99 monthly plan created in the Razorpay Dashboard
-//   RAZORPAY_PLAN_PRO         plan_...  the $12.99 monthly plan
+//   RAZORPAY_PLAN_DEVELOPER   plan_...  the ₹199 monthly plan (INR) created in the Razorpay Dashboard
+//   RAZORPAY_PLAN_PRO         plan_...  the ₹499 monthly plan (INR)
 //   RAZORPAY_TOTAL_COUNT      optional, billing cycles per subscription, 1 to 120 (default 120 = 10 years)
 //
 // What is NOT trusted: the response Checkout hands to the browser. A plan changes only when a signed
