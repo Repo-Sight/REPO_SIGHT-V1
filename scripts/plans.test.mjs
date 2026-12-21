@@ -51,9 +51,9 @@ const anonReq = (ip = "203.0.113.7") => ({ headers: { "x-forwarded-for": ip } })
 
 test("the plan numbers are the agreed ones: monthly price, scans per day, and every limit only goes up", () => {
   assert.deepEqual(PLAN_ORDER, ["free", "developer", "pro"]);
-  assert.deepEqual(PLAN_ORDER.map((p) => PLANS[p].priceMonthlyUsd), [0, 5.99, 12.99]);
+  assert.deepEqual(PLAN_ORDER.map((p) => PLANS[p].priceMonthlyInr), [0, 199, 499]);
   assert.deepEqual(PLAN_ORDER.map((p) => PLANS[p].scansPerDay), [1, 5, 25]);
-  for (const key of ["scansPerDay", "explainsPerDay", "fullReportsKept", "watches", "priceMonthlyUsd"]) {
+  for (const key of ["scansPerDay", "explainsPerDay", "fullReportsKept", "watches", "priceMonthlyInr"]) {
     const v = PLAN_ORDER.map((p) => PLANS[p][key]);
     assert.deepEqual([...v].sort((a, b) => a - b), v, `${key} must not go down from one plan to the next`);
   }
@@ -279,9 +279,9 @@ test("DAILY_LIMITS=0 turns the daily limits off without touching the meter", asy
 
 test("the pricing page shows exactly the numbers in plans.js", () => {
   const html = readFileSync(new URL("../frontend/src/content/pages/pricing.html", import.meta.url), "utf8");
-  const price = (n) => (n === 0 ? "$0" : `$${n.toFixed(2)}`);
+  const price = (n) => (n === 0 ? "₹0" : `₹${n}`);
   const rows = [
-    ["Price per month", (p) => price(p.priceMonthlyUsd)],
+    ["Price per month", (p) => price(p.priceMonthlyInr)],
     ["Scans per day", (p) => String(p.scansPerDay)],
     ["Full reports kept", (p) => String(p.fullReportsKept)],
     ["Repositories with email alerts", (p) => String(p.watches)],
