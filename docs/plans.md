@@ -6,7 +6,7 @@ Everything free today stays free. Plans only change how much you can do each day
 
 | | Free | Developer | Pro |
 | --- | --- | --- | --- |
-| Price per month | $0 | $5.99 | $12.99 |
+| Price per month | ₹0 | ₹199 | ₹499 |
 | Scans per day | 1 | 5 | 25 |
 | AI explanations per day | 5 | 15 | 50 |
 | Full reports kept | 5 | 25 | 25 |
@@ -89,8 +89,8 @@ Body reading: the webhook reads the raw stream with `data` and `end` events and 
 
 ### Razorpay setup (test mode first)
 
-1. In the Dashboard, switch to Test mode. Turn on Subscriptions. Under Subscriptions, Settings, turn on international cards (needed for USD; UPI AutoPay and eMandate are INR only, so UPI users cannot pay a USD plan). International payments must also be approved for the live account; ask Razorpay support if the toggle is missing.
-2. Create two monthly plans in USD: Developer 5.99 and Pro 12.99 (amounts are in cents: 599 and 1299). Copy the two `plan_...` ids.
+1. In the Dashboard, switch to Test mode. Turn on Subscriptions. Plans are in INR, so Indian cards, UPI AutoPay and eMandate can pay them. Whether a card issued outside India can pay an INR subscription is not checked here: ask Razorpay support before promoting if you want customers outside India.
+2. Create two monthly plans in INR: Developer 199 and Pro 499 (the Dashboard takes rupees; the API uses paise: 19900 and 49900). Copy the two `plan_...` ids.
 3. Create API keys (key id `rzp_test_...` and its secret).
 4. Add a webhook: URL `https://<preview or production domain>/api/scans/razorpay-webhook`, a secret you choose, and the events `subscription.activated`, `charged`, `pending`, `halted`, `cancelled`, `completed`, `paused`, `resumed`, `updated`.
 5. In Vercel set (Preview scope for test mode, Production scope for live; never put test keys in Production):
