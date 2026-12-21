@@ -7,7 +7,7 @@ import { getSession } from "../lib/supabase";
 
 const KEY = (plan: PaidPlan) => `rs_pricing_interest_${plan}`;
 const LABEL: Record<PaidPlan, string> = { developer: "Developer", pro: "Pro" };
-const PRICE: Record<PaidPlan, string> = { developer: "$5.99", pro: "$12.99" };
+const PRICE: Record<PaidPlan, string> = { developer: "₹199", pro: "₹499" };
 
 function clicked(plan: PaidPlan): boolean {
   try {
@@ -18,8 +18,8 @@ function clicked(plan: PaidPlan): boolean {
 }
 
 /**
- * Under the plans table. While checkout is closed (the server says checkout: false) it counts interest: which plan was
- * clicked and the account ID when signed in, no email, nothing charged. Once checkout is open it sells the plans.
+- Under the plans table. While checkout is closed (the server says checkout: false) it counts interest: which plan was
+- clicked and the account ID when signed in, no email, nothing charged. Once checkout is open it sells the plans.
  */
 export function PricingActions() {
   const { user, openAccount } = useAuth();
@@ -85,7 +85,7 @@ export function PricingActions() {
       {checkout ? (
         <>
           <p className="mt-2 text-sm">
-            Billed monthly in US dollars through Razorpay. Cancel any time and keep the plan to the end of the period; see the{" "}
+            Billed monthly in Indian rupees (INR) through Razorpay. Cancel any time and keep the plan to the end of the period; see the{" "}
             <a href="/refund.html" className="font-bold underline">
               Cancellation and Refund Policy
             </a>
