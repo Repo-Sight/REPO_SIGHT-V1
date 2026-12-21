@@ -1,137 +1,109 @@
-import { authHeaders } from "./supabase";
-import { fetchPlan, notifyPlanChanged, type PaidPlan } from "./plan";
+// api/_lib/billing.js
+//
+// Billing core (V3 plan, section 10): the provider-neutral half of paid plans.
+//
+// The billing provider is not chosen yet. When it is, its webhook handler does ONLY the provider-specific
+// work: verify the signature on the raw body, map the provider's event and product ids to the shape below,
+// and call applyBillingEvent(). Everything else (retries, out-of-order events, plan switches) is handled here
+// and in public.apply_billing_event (supabase/migrations/20261219_billing_core.sql), in one transaction.
+//
+// Plain imported module, not a route (no default export, so Vercel does not count it as a function).
+//
+// Normalized event (what an adapter must produce):
+//   {
+//     provider:       "paddle" | "lemonsqueezy" | ...   short lowercase id of the provider
+//     eventId:        string      the provider's unique id for THIS webhook event (idempotency key)
+//     type:           string      the provider's event name, kept only for the log
+//     occurredAt:     ISO string  when the provider says the event happened (orders out-of-order events)
+//     userId:         uuid        the REPO-SIGHT account; set at checkout as custom data, never taken from an email
+//     plan:           "developer" | "pro"
+//     status:         "active" | "trialing" | "past_due" | "canceled" | "expired"
+//     customerId?:    string
+//     subscriptionId: string
+//     currentPeriodEnd?: ISO string | null   end of the paid period
+//   }
+//
+// Results of applyBillingEvent():
+//   { ok: true,  result: "applied" | "duplicate" | "stale" | "other_sub" | "no_user" }
+//   { ok: false, code: "invalid_event", error }   the adapter's mapping is wrong: answer 400, do not retry
+//   { ok: false, code: "storage_error", error }   nothing was written: answer 500 so the provider retries
+//
+// "duplicate", "stale", "other_sub" and "no_user" are all success as far as the provider is concerned:
+// answer 200 so it stops retrying. "no_user" is logged here: it means a payment arrived for an unknown account.
 
-/** Razorpay Checkout (https://checkout.razorpay.com/v1/checkout.js), only the parts used here. */
-interface RazorpayOptions {
-  key: string;
-  subscription_id: string;
-  name: string;
-  description: string;
-  prefill?: { email?: string };
-  theme?: { color: string };
-  handler: () => void;
-  modal?: { ondismiss: () => void };
+const PAID_PLANS = new Set(["developer", "pro"]);
+const STATUSES = new Set(["active", "trialing", "past_due", "canceled", "expired"]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PROVIDER_RE = /^[a-z][a-z0-9_-]{1,31}$/;
+
+const str = (v, max = 200) => (typeof v === "string" && v.length > 0 && v.length <= max ? v : null);
+
+function isoDate(v) {
+  if (typeof v !== "string") return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
 }
-interface RazorpayInstance {
-  open(): void;
-}
-declare global {
-  interface Window {
-    Razorpay?: new (options: RazorpayOptions) => RazorpayInstance;
+
+/** Checks and cleans an adapter's event. Returns { ok: true, event } or { ok: false, error } (no secrets in the text). */
+export function validateBillingEvent(input) {
+  const e = input && typeof input === "object" ? input : {};
+  const bad = (field) => ({ ok: false, error: `Invalid billing event: ${field}.` });
+
+  const provider = typeof e.provider === "string" && PROVIDER_RE.test(e.provider) ? e.provider : null;
+  if (!provider) return bad("provider");
+  const eventId = str(e.eventId);
+  if (!eventId) return bad("eventId");
+  const type = str(e.type, 100) ?? "unknown";
+  const occurredAt = isoDate(e.occurredAt);
+  if (!occurredAt) return bad("occurredAt");
+  const userId = typeof e.userId === "string" && UUID_RE.test(e.userId) ? e.userId.toLowerCase() : null;
+  if (!userId) return bad("userId");
+  if (!PAID_PLANS.has(e.plan)) return bad("plan");
+  if (!STATUSES.has(e.status)) return bad("status");
+  const subscriptionId = str(e.subscriptionId);
+  if (!subscriptionId) return bad("subscriptionId");
+
+  let currentPeriodEnd = null;
+  if (e.currentPeriodEnd !== undefined && e.currentPeriodEnd !== null) {
+    currentPeriodEnd = isoDate(e.currentPeriodEnd);
+    if (!currentPeriodEnd) return bad("currentPeriodEnd");
   }
+  const customerId = e.customerId === undefined || e.customerId === null ? null : str(e.customerId);
+  if (e.customerId !== undefined && e.customerId !== null && !customerId) return bad("customerId");
+
+  return {
+    ok: true,
+    event: { provider, eventId, type, occurredAt, userId, plan: e.plan, status: e.status, customerId, subscriptionId, currentPeriodEnd },
+  };
 }
 
-const CHECKOUT_SRC = "https://checkout.razorpay.com/v1/checkout.js";
-let loading: Promise<void> | null = null;
+const RESULTS = new Set(["applied", "duplicate", "stale", "other_sub", "no_user"]);
 
-function loadCheckout(): Promise<void> {
-  if (window.Razorpay) return Promise.resolve();
-  loading ??= new Promise<void>((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = CHECKOUT_SRC;
-    s.async = true;
-    s.onload = () => resolve();
-    s.onerror = () => {
-      loading = null;
-      s.remove();
-      reject(new Error("checkout script failed to load"));
-    };
-    document.head.appendChild(s);
-  });
-  return loading;
-}
-
-export type CheckoutResult =
-  | { status: "activated" }
-  /** Paid, but the plan has not changed yet: the signed webhook can take a little while. */
-  | { status: "pending" }
-  | { status: "dismissed" }
-  | { status: "auth_required" }
-  | { status: "failed"; message: string };
-
-const failed = (message: string): CheckoutResult => ({ status: "failed", message });
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/**
- * Opens Razorpay Checkout for a plan. Nothing the browser reports from Checkout is trusted: the plan changes only when
- * the server has applied Razorpay's signed webhook, so after payment this polls the plan endpoint until it flips.
- */
-export async function startCheckout(plan: PaidPlan): Promise<CheckoutResult> {
-  let res: Response;
+/** Validates, then applies one normalized event atomically. Never throws. */
+export async function applyBillingEvent(supabase, input) {
+  const v = validateBillingEvent(input);
+  if (!v.ok) return { ok: false, code: "invalid_event", error: v.error };
+  const ev = v.event;
   try {
-    res = await fetch("/api/scans/checkout", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-      body: JSON.stringify({ plan }),
+    const { data, error } = await supabase.rpc("apply_billing_event", {
+      p_provider: ev.provider,
+      p_event_id: ev.eventId,
+      p_type: ev.type,
+      p_occurred_at: ev.occurredAt,
+      p_user_id: ev.userId,
+      p_plan: ev.plan,
+      p_status: ev.status,
+      p_customer_id: ev.customerId,
+      p_subscription_id: ev.subscriptionId,
+      p_period_end: ev.currentPeriodEnd,
     });
-  } catch {
-    return failed("Could not reach the server. Check your connection and try again.");
+    if (error) throw error;
+    const result = Array.isArray(data) ? data[0] : data;
+    if (typeof result !== "string" || !RESULTS.has(result)) throw new Error("unexpected apply_billing_event result");
+    if (result === "no_user") console.error("billing event for an unknown account:", ev.provider, ev.eventId);
+    return { ok: true, result };
+  } catch (err) {
+    console.error("billing event not applied:", err?.message ?? err?.code ?? "unknown");
+    return { ok: false, code: "storage_error", error: "Could not record the billing event." };
   }
-  const data = (await res.json().catch(() => null)) as {
-    error?: string;
-    keyId?: string;
-    subscriptionId?: string;
-    label?: string;
-    email?: string | null;
-  } | null;
-  if (res.status === 401) return { status: "auth_required" };
-  if (!res.ok || !data?.keyId || !data.subscriptionId) return failed(data?.error ?? "Could not start checkout. Please try again.");
-
-  try {
-    await loadCheckout();
-  } catch {
-    return failed("The payment window could not load. Check your connection or ad blocker and try again.");
-  }
-  const Razorpay = window.Razorpay;
-  if (!Razorpay) return failed("The payment window could not load. Please try again.");
-
-  const outcome = await new Promise<"paid" | "dismissed">((resolve) => {
-    new Razorpay({
-      key: data.keyId!,
-      subscription_id: data.subscriptionId!,
-      name: "REPO-SIGHT",
-      description: `${data.label ?? "Paid"} plan, billed monthly`,
-      prefill: data.email ? { email: data.email } : undefined,
-      theme: { color: "#111111" },
-      handler: () => resolve("paid"),
-      modal: { ondismiss: () => resolve("dismissed") },
-    }).open();
-  });
-  if (outcome === "dismissed") return { status: "dismissed" };
-
-  for (let i = 0; i < 12; i += 1) {
-    await sleep(i === 0 ? 1500 : 2500);
-    const info = await fetchPlan();
-    if (info?.plan === plan) {
-      notifyPlanChanged();
-      return { status: "activated" };
-    }
-  }
-  notifyPlanChanged();
-  return { status: "pending" };
-}
-
-export type CancelResult = { ok: true; endsAt: string | null } | { ok: false; message: string };
-
-/** Stops renewing at the end of the paid period. The plan stays until then. */
-export async function cancelPlan(): Promise<CancelResult> {
-  try {
-    const res = await fetch("/api/scans/cancel-plan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-      body: "{}",
-    });
-    const data = (await res.json().catch(() => null)) as { error?: string; endsAt?: string | null } | null;
-    if (!res.ok) return { ok: false, message: data?.error ?? "Could not cancel right now. Please try again." };
-    notifyPlanChanged();
-    return { ok: true, endsAt: data?.endsAt ?? null };
-  } catch {
-    return { ok: false, message: "Could not reach the server. Check your connection and try again." };
-  }
-}
-
-export function formatDate(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const t = Date.parse(iso);
-  return Number.isFinite(t) ? new Date(t).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : null;
 }
