@@ -488,7 +488,7 @@ test("checkout: a new subscription for a Free user; the answer has the public ke
   assert.equal(res.code, 200);
   assert.deepEqual(res.body, {
     keyId: ENV.RAZORPAY_KEY_ID, mode: "test", subscriptionId: NEW_SUB, plan: "developer", label: "Developer",
-    priceMonthlyUsd: 5.99, replaces: false, email: USER.email,
+    priceMonthlyInr: 199, replaces: false, email: USER.email,
   });
   assert.equal(f.calls[0].body.notes.user_id, USER.id, "the user id is the signed-in session's, not the client's");
   const text = JSON.stringify(res.body);
