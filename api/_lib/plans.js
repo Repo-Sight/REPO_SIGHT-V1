@@ -26,10 +26,10 @@ export const PLAN_ORDER = ["free", "developer", "pro"];
 
 export const PLANS = {
   // Not a plan anyone buys: the limits for a visitor who is not signed in.
-  anonymous: { label: "Signed out", priceMonthlyUsd: 0, scansPerDay: 1, explainsPerDay: 0, fullReportsKept: 0, watches: 0 },
-  free:      { label: "Free",      priceMonthlyUsd: 0,     scansPerDay: 1,  explainsPerDay: 5,  fullReportsKept: 5,  watches: 1 },
-  developer: { label: "Developer", priceMonthlyUsd: 5.99,  scansPerDay: 5,  explainsPerDay: 15, fullReportsKept: 25, watches: 5 },
-  pro:       { label: "Pro",       priceMonthlyUsd: 12.99, scansPerDay: 25, explainsPerDay: 50, fullReportsKept: 25, watches: 15 },
+  anonymous: { label: "Signed out", priceMonthlyInr: 0, scansPerDay: 1, explainsPerDay: 0, fullReportsKept: 0, watches: 0 },
+  free:      { label: "Free",      priceMonthlyInr: 0,     scansPerDay: 1,  explainsPerDay: 5,  fullReportsKept: 5,  watches: 1 },
+  developer: { label: "Developer", priceMonthlyInr: 199,   scansPerDay: 5,  explainsPerDay: 15, fullReportsKept: 25, watches: 5 },
+  pro:       { label: "Pro",       priceMonthlyInr: 499,  scansPerDay: 25, explainsPerDay: 50, fullReportsKept: 25, watches: 15 },
 };
 
 // A subscription in one of these states still gets its plan. past_due is the billing provider
