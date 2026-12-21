@@ -5,7 +5,7 @@ export type PaidPlan = "developer" | "pro";
 
 export interface PlanLimits {
   label: string;
-  priceMonthlyUsd: number;
+  priceMonthlyInr: number;
   scansPerDay: number;
   explainsPerDay: number;
   fullReportsKept: number;
