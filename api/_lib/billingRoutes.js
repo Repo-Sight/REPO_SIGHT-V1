@@ -233,7 +233,7 @@ export async function handleCheckout(req, res, deps = {}) {
       subscriptionId: sub.id,
       plan,
       label: PLANS[plan].label,
-      priceMonthlyUsd: PLANS[plan].priceMonthlyUsd,
+      priceMonthlyInr: PLANS[plan].priceMonthlyInr,
       replaces: Boolean(replaces),
       email: user.email ?? null,
     });
