@@ -1,9 +1,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
- * Desktop icons for the home page. Original glyphs (simple 24px strokes), no
- * third-party artwork. Everything is plain links / <details>, so the prerendered
- * HTML is complete and works without JavaScript.
+- Desktop icons for the home page. Original glyphs (simple 24px strokes), no
+- third-party artwork. Everything is plain links / <details>, so the prerendered
+- HTML is complete and works without JavaScript.
  */
 
 export type Tone = "red" | "yellow" | "blue" | "green" | "ink";
@@ -84,6 +84,12 @@ export const GLYPHS = {
     <Glyph>
       <rect x="5" y="11" width="14" height="9" rx="2" />
       <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </Glyph>
+  ),
+  tag: (
+    <Glyph>
+      <path d="M3 12V4h8l10 10-7 7z" />
+      <circle cx="7.5" cy="8.5" r="1.2" />
     </Glyph>
   ),
   terms: (
@@ -259,6 +265,7 @@ export const LEFT: DesktopItem[] = [
 ];
 
 export const RIGHT: DesktopItem[] = [
+  { href: "/pricing.html", label: "Pricing", glyph: "tag", tone: "red" },
   { href: "/about.html", label: "About", glyph: "info", tone: "blue" },
   { href: "/contact.html", label: "Contact", glyph: "mail", tone: "yellow" },
   { href: "/privacy.html", label: "Privacy", glyph: "lock", tone: "green" },
@@ -282,11 +289,11 @@ function Column({ items, label, side, className }: { items: DesktopItem[]; label
 }
 
 /**
- * The desktop behind the window: icons in a left and a right column (112px cells,
- * columns wrap when the viewport is short; the right column wraps in reverse so it
- * hugs the edge). Under 640px both columns become one wrapping grid. The layer is
- * pointer-events:none so only the icons catch clicks; the window sits above it.
- * It deliberately has no z-index, so an open folder (z-50) can sit above the window.
+- The desktop behind the window: icons in a left and a right column (112px cells,
+- columns wrap when the viewport is short; the right column wraps in reverse so it
+- hugs the edge). Under 640px both columns become one wrapping grid. The layer is
+- pointer-events:none so only the icons catch clicks; the window sits above it.
+- It deliberately has no z-index, so an open folder (z-50) can sit above the window.
  */
 export function Desktop({ covered }: { covered: boolean }) {
   return (
