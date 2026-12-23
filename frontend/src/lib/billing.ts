@@ -1,5 +1,5 @@
 import { authHeaders } from "./supabase";
-import { fetchPlan, type PaidPlan } from "./plan";
+import { fetchPlan, notifyPlanChanged, type PaidPlan } from "./plan";
 
 /** Razorpay Checkout (https://checkout.razorpay.com/v1/checkout.js), only the parts used here. */
 interface RazorpayOptions {
@@ -53,8 +53,8 @@ const failed = (message: string): CheckoutResult => ({ status: "failed", message
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Opens Razorpay Checkout for a plan. Nothing the browser reports from Checkout is trusted: the plan changes only when
- * the server has applied Razorpay's signed webhook, so after payment this polls the plan endpoint until it flips.
+- Opens Razorpay Checkout for a plan. Nothing the browser reports from Checkout is trusted: the plan changes only when
+- the server has applied Razorpay's signed webhook, so after payment this polls the plan endpoint until it flips.
  */
 export async function startCheckout(plan: PaidPlan): Promise<CheckoutResult> {
   let res: Response;
@@ -102,8 +102,12 @@ export async function startCheckout(plan: PaidPlan): Promise<CheckoutResult> {
   for (let i = 0; i < 12; i += 1) {
     await sleep(i === 0 ? 1500 : 2500);
     const info = await fetchPlan();
-    if (info?.plan === plan) return { status: "activated" };
+    if (info?.plan === plan) {
+      notifyPlanChanged();
+      return { status: "activated" };
+    }
   }
+  notifyPlanChanged();
   return { status: "pending" };
 }
 
@@ -119,6 +123,7 @@ export async function cancelPlan(): Promise<CancelResult> {
     });
     const data = (await res.json().catch(() => null)) as { error?: string; endsAt?: string | null } | null;
     if (!res.ok) return { ok: false, message: data?.error ?? "Could not cancel right now. Please try again." };
+    notifyPlanChanged();
     return { ok: true, endsAt: data?.endsAt ?? null };
   } catch {
     return { ok: false, message: "Could not reach the server. Check your connection and try again." };
