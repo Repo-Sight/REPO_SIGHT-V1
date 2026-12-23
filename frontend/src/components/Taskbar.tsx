@@ -18,7 +18,7 @@ function Clock() {
     return () => window.clearInterval(id);
   }, []);
   return (
-    <span className="hidden min-w-[4.5ch] text-sm tabular-nums text-muted sm:inline" aria-hidden="true">
+    <span className="hidden min-w-[4.5ch] text-sm tabular-nums text-muted lg:inline" aria-hidden="true">
       {now}
     </span>
   );
@@ -107,7 +107,7 @@ export function Taskbar({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuO
     <header className="relative z-40 shrink-0">
       <div
         id="taskbar"
-        className="flex h-[42px] items-center gap-2 rounded-lg border border-line bg-paper/90 px-2 shadow-soft-lg backdrop-blur"
+        className="flex h-[42px] items-center gap-2 whitespace-nowrap rounded-lg border border-line bg-paper/90 px-2 shadow-soft-lg backdrop-blur"
       >
         <button
           type="button"
@@ -167,7 +167,7 @@ export function Taskbar({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuO
           <UpgradeButton />
           <AuthMenu />
           {/* Wrapper hides it on phones: the unlayered .rs-btn display rule would beat a `hidden` utility on the link itself. */}
-          <span className="hidden sm:inline-block">
+          <span className="hidden md:inline-block">
             <a href="/#analyze" className="rs-btn !py-1">
               Analyze a repo
             </a>
