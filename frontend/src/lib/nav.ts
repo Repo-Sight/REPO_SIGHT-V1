@@ -3,6 +3,7 @@ import { SITE } from "../site";
 export const NAV = [
   { href: "/#pipeline", label: "How it works" },
   { href: "/#features", label: "What you get" },
+  { href: "/pricing.html", label: "Pricing" },
   { href: "/learn/", label: "Learn" },
 ];
 
@@ -25,6 +26,7 @@ export const FOOTER_COLUMNS: { title: string; links: { href: string; label: stri
       { href: "/#analyze", label: "Analyze a repo" },
       { href: "/#pipeline", label: "How it works" },
       { href: "/#features", label: "What you get" },
+      { href: "/pricing.html", label: "Pricing" },
     ],
   },
   {
@@ -55,7 +57,6 @@ export const FOOTER_COLUMNS: { title: string; links: { href: string; label: stri
     title: "Legal",
     links: [
       { href: "/about.html", label: "About" },
-      { href: "/pricing.html", label: "Pricing" },
       { href: "/privacy.html", label: "Privacy Policy" },
       { href: "/terms.html", label: "Terms of Use" },
       { href: "/refund.html", label: "Cancellation and Refunds" },
