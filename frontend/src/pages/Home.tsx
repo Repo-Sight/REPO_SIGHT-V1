@@ -2,16 +2,17 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 // AdSense disabled 16 Dec 2026: import { AdSlot } from "../components/AdSlot";
 import { Block, Html } from "../components/OSWindow";
+import { PlanTeaser } from "../components/PlanTeaser";
 import { Scanner } from "../components/Scanner";
 import { Seo } from "../components/Seo";
 import { homeContent as c } from "../content/content";
 import { resolveApp } from "../lib/apps";
 
 /**
- * Route element for "/": only the <head>. The page itself lives in its window
- * (HomeBody here, DemoReport / ReportView for ?demo= and ?scan=). The query
- * string only counts after mount so the prerendered head and the first hydrated
- * render match.
+- Route element for "/": only the <head>. The page itself lives in its window
+- (HomeBody here, DemoReport / ReportView for ?demo= and ?scan=). The query
+- string only counts after mount so the prerendered head and the first hydrated
+- render match.
  */
 export function HomeHead() {
   const { search } = useLocation();
@@ -69,13 +70,17 @@ export function HomeBody() {
       </Block>
 
       {/* AdSense disabled 16 Dec 2026: <AdSlot /> */}
-      
+
       <Block>
         <Html html={c.featuresHtml} />
       </Block>
 
       <Block>
         <Html html={c.methodHtml} />
+      </Block>
+
+      <Block id="plans">
+        <PlanTeaser />
       </Block>
 
       <Block>
