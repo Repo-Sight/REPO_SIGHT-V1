@@ -106,9 +106,14 @@ Body reading: the webhook reads the raw stream with `data` and `end` events and 
 
 Checkout opens only when all five are valid: `GET /api/scans/plan` then answers `checkout: true` and the pricing page shows Subscribe buttons. Remove any one and it falls back to counting interest.
 
+### Before testing on a preview
+
+- **Webhook access.** Preview deployments sit behind Vercel Authentication, so Razorpay cannot reach them as they are. Create a Protection Bypass for Automation secret (Vercel project, Settings, Deployment Protection) and add `?x-vercel-protection-bypass=<secret>` to the test-mode webhook URL. Use the branch URL, which does not change between deployments.
+- **Which database.** Checked 22 Dec 2026: the preview API queried the production Supabase project, which did not yet have the plan tables, so checkout answers 500. Either run the SQL there (and delete test rows from `user_plans` and `billing_events` before going live), or give Preview its own project: set `SUPABASE_URL`, the server key, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` together, because the browser otherwise signs in to production.
+
 ### Test-mode checklist (preview deployment, Razorpay test card)
 
-1. Run the SQL (`v3-migrations-combined.sql`) in the preview Supabase project.
+1. Run the SQL (`v3-migrations-combined.sql`) in the Supabase project the preview uses.
 2. Sign in, open the pricing page, subscribe to Developer with a test card. Expect: the payment window opens, then "You are on Developer now" within about a minute; `user_plans` has one row; Razorpay's webhook log shows 200.
 3. Account box shows the next payment date. Click Cancel plan: the box says it ends on that date; Razorpay shows the subscription cancelling at cycle end.
 4. Subscribe to Pro while on Developer: the old subscription is cancelled in Razorpay, the new one is active, the plan is Pro.
