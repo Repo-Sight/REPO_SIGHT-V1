@@ -1,0 +1,5 @@
+[
+  { "id": "free", "name": "Free", "priceInr": 0, "summary": "To try it on your repository", "scansPerDay": 1, "explainsPerDay": 5, "fullReportsKept": 5, "watches": 1 },
+  { "id": "developer", "name": "Developer", "priceInr": 199, "summary": "For individual developers", "scansPerDay": 5, "explainsPerDay": 15, "fullReportsKept": 25, "watches": 5 },
+  { "id": "pro", "name": "Pro", "priceInr": 499, "summary": "For power users and freelancers", "scansPerDay": 25, "explainsPerDay": 50, "fullReportsKept": 25, "watches": 15 }
+]
