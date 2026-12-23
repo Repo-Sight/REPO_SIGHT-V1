@@ -278,19 +278,20 @@ test("DAILY_LIMITS=0 turns the daily limits off without touching the meter", asy
 });
 
 test("the pricing page shows exactly the numbers in plans.js", () => {
-  const html = readFileSync(new URL("../frontend/src/content/pages/pricing.html", import.meta.url), "utf8");
-  const price = (n) => (n === 0 ? "₹0" : `₹${n}`);
-  const rows = [
-    ["Price per month", (p) => price(p.priceMonthlyInr)],
-    ["Scans per day", (p) => String(p.scansPerDay)],
-    ["Full reports kept", (p) => String(p.fullReportsKept)],
-    ["Repositories with email alerts", (p) => String(p.watches)],
-    ["AI explanations per day", (p) => String(p.explainsPerDay)],
-  ];
-  for (const [label, cell] of rows) {
-    const expected = `<tr><th scope="row">${label}</th>${PLAN_ORDER.map((n) => `<td>${cell(PLANS[n])}</td>`).join("")}</tr>`;
-    assert.ok(html.includes(expected), `pricing.html row out of date: ${label}`);
+  const read = (p) => readFileSync(new URL(`../frontend/src/content/${p}`, import.meta.url), "utf8");
+  // plans.json is what the plan columns and the home summary render.
+  const shown = JSON.parse(read("plans.json"));
+  assert.deepEqual(shown.map((p) => p.id), PLAN_ORDER);
+  for (const card of shown) {
+    const plan = PLANS[card.id];
+    assert.equal(card.name, plan.label);
+    assert.equal(card.priceInr, plan.priceMonthlyInr, `${card.id} price out of date`);
+    for (const key of ["scansPerDay", "explainsPerDay", "fullReportsKept", "watches"]) {
+      assert.equal(card[key], plan[key], `${card.id} ${key} out of date`);
+    }
   }
+  const html = read("pages/pricing.html");
+  assert.equal(html.split("<!--plans-->").length, 2, "one marker where the plan columns go");
   assert.match(html, /no annual price/i, "monthly billing only is stated");
   assert.equal(/per year|yearly|\/yr/i.test(html), false);
 });
