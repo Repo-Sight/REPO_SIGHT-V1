@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { useDesktop } from "../lib/desktopContext";
 import { MIN_H, MIN_W, OPEN_MS, defaultRect, snapTarget, type Rect, type Win } from "../lib/windows";
+import { geoKind } from "../lib/apps";
 import { AppIcon } from "./AppIcon";
 import { WindowContent } from "./WindowContent";
 
@@ -16,15 +17,15 @@ interface Props {
 }
 
 /**
- * One OS window. Every window has the same three controls (minimise, maximise /
- * restore, close) in every state, plus: drag by the title bar, resize from any
- * edge or corner, double-click the title bar to maximise, drag to a screen edge
- * to snap, click anywhere to focus. Under 768px windows are forced full-size, so
- * there is no drag, resize or maximise there, but minimise and close stay.
+- One OS window. Every window has the same three controls (minimise, maximise /
+- restore, close) in every state, plus: drag by the title bar, resize from any
+- edge or corner, double-click the title bar to maximise, drag to a screen edge
+- to snap, click anywhere to focus. Under 768px windows are forced full-size, so
+- there is no drag, resize or maximise there, but minimise and close stay.
  *
- * Drag and resize write CSS variables straight to the element while the pointer
- * moves (so a heavy report body never re-renders mid-drag) and commit the final
- * rectangle to the window manager once on release.
+- Drag and resize write CSS variables straight to the element while the pointer
+- moves (so a heavy report body never re-renders mid-drag) and commit the final
+- rectangle to the window manager once on release.
  */
 function WindowFrameImpl({ win, focused }: Props) {
   const d = useDesktop();
@@ -77,7 +78,7 @@ function WindowFrameImpl({ win, focused }: Props) {
         document.body.style.userSelect = "none";
         if (mode === "move" && wasMax) {
           // Dragging a maximised window out of maximise: restore its size under the pointer, like a real OS.
-          const base = win.rect ?? defaultRect(spec.kind, W, H);
+          const base = win.rect ?? defaultRect(geoKind(spec), W, H);
           const ratio = clamp((sx - lb.left) / W, 0, 1);
           start = { x: sx - lb.left - base.w * ratio, y: 0, w: base.w, h: base.h };
           el.dataset.max = "false";
@@ -162,6 +163,7 @@ function WindowFrameImpl({ win, focused }: Props) {
       data-app="AppWindow"
       data-win={id}
       data-kind={spec.kind}
+      data-wide={spec.wide ? "true" : undefined}
       data-focused={focused}
       data-max={win.max}
       data-min={win.min}
