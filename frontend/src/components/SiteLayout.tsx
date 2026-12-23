@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type MouseEvent } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { CARD_APP, resolveApp, resolveHref, type AppSpec } from "../lib/apps";
+import { CARD_APP, geoKind, resolveApp, resolveHref, type AppSpec } from "../lib/apps";
 import {
   DesktopActionsContext,
   DesktopViewContext,
@@ -96,7 +96,7 @@ export function SiteLayout() {
       let rect: Rect | null = null;
       if (!exists) {
         const { W, H } = size();
-        rect = cascadeRect(spec.kind, live().length, W, H);
+        rect = cascadeRect(geoKind(spec), live().length, W, H);
       }
       dispatch({ type: "activate", spec, rect, animate: animate && !reducedMotion() });
     };
@@ -139,7 +139,7 @@ export function SiteLayout() {
         const ws = live()
           .filter((w) => !w.min && w.spec.kind !== "card")
           .sort((p, q) => p.z - q.z);
-        dispatch({ type: "arrange", rects: cascadeAll(ws.map((w) => ({ id: w.spec.id, kind: w.spec.kind })), W, H) });
+        dispatch({ type: "arrange", rects: cascadeAll(ws.map((w) => ({ id: w.spec.id, kind: geoKind(w.spec) })), W, H) });
       },
       tile: () => {
         const { W, H } = size();
