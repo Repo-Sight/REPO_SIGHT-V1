@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { pageHtml, type PageEntry } from "../content/content";
 import catalog from "../content/plans.json";
 import { useAuth } from "../lib/authContext";
@@ -41,9 +41,9 @@ export function PricingBody({ entry }: { entry: PageEntry }) {
 }
 
 /**
- * The three plan columns. The buttons follow what the server says (GET /api/scans/plan):
- * checkout open = subscribe / switch; checkout closed = count interest, collect no email, charge nothing.
- * While that is loading the paid buttons are disabled, so the prerendered page already shows them.
+- The three plan columns. The buttons follow what the server says (GET /api/scans/plan):
+- checkout open = subscribe / switch; checkout closed = count interest, collect no email, charge nothing.
+- While that is loading the paid buttons are disabled, so the prerendered page already shows them.
  */
 export function PricingActions() {
   const { ready, user, openAccount } = useAuth();
@@ -51,7 +51,13 @@ export function PricingActions() {
   const [attempt, setAttempt] = useState(0);
   const [done, setDone] = useState<Record<PaidPlan, boolean>>({ developer: false, pro: false });
   const [busy, setBusy] = useState<PaidPlan | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const notice = useRef<HTMLParagraphElement>(null);
+
+  // The result of a click must be on screen: a message below the plan columns is off-screen on a laptop.
+  useEffect(() => {
+    if (message) notice.current?.scrollIntoView({ block: "nearest" });
+  }, [message]);
 
   useEffect(() => {
     setDone({ developer: clicked("developer"), pro: clicked("pro") });
@@ -96,9 +102,10 @@ export function PricingActions() {
     const r = await startCheckout(plan);
     setBusy(null);
     if (r.status === "auth_required") openAccount("signin");
-    else if (r.status === "failed") setMessage(r.message);
-    else if (r.status === "activated") setMessage(`You are on ${plan === "pro" ? "Pro" : "Developer"} now. Thank you!`);
-    else if (r.status === "pending") setMessage("Payment received. Your plan updates within a minute; reload this page if it does not.");
+    else if (r.status === "failed") setMessage({ text: r.message, error: true });
+    else if (r.status === "dismissed") setMessage({ text: "The payment window was closed before the payment finished." });
+    else if (r.status === "activated") setMessage({ text: `You are on ${plan === "pro" ? "Pro" : "Developer"} now. Thank you!` });
+    else if (r.status === "pending") setMessage({ text: "Payment received. Your plan updates within a minute; reload this page if it does not." });
     if (r.status === "activated" || r.status === "pending") setAttempt((n) => n + 1);
   }
 
@@ -155,6 +162,11 @@ export function PricingActions() {
 
   return (
     <section aria-label="Plans" className="my-6">
+      {message ? (
+        <p ref={notice} role={message.error ? "alert" : "status"} className="rs-plan-notice" data-error={message.error === true}>
+          {message.text}
+        </p>
+      ) : null}
       <div className="rs-plans">
         {catalog.map((card) => (
           <article key={card.id} className="rs-plan" data-current={info?.plan === card.id} aria-labelledby={`plan-${card.id}`}>
@@ -198,11 +210,6 @@ export function PricingActions() {
       {info?.subscription && renewal ? (
         <p className="mt-1 text-sm">
           {info.subscription.cancelRequestedAt ? "Your plan ends" : "Your plan renews"} on {renewal}. Manage it under My scans.
-        </p>
-      ) : null}
-      {message ? (
-        <p role="status" className="mt-2 text-sm font-semibold">
-          {message}
         </p>
       ) : null}
     </section>
