@@ -85,7 +85,7 @@ export async function startCheckout(plan: PaidPlan): Promise<CheckoutResult> {
   const Razorpay = window.Razorpay;
   if (!Razorpay) return failed("The payment window could not load. Please try again.");
 
-  const outcome = await new Promise<"paid" | "dismissed">((resolve) => {
+  const opened = new Promise<"paid" | "dismissed">((resolve) => {
     new Razorpay({
       key: data.keyId!,
       subscription_id: data.subscriptionId!,
@@ -97,6 +97,12 @@ export async function startCheckout(plan: PaidPlan): Promise<CheckoutResult> {
       modal: { ondismiss: () => resolve("dismissed") },
     }).open();
   });
+  let outcome: "paid" | "dismissed";
+  try {
+    outcome = await opened;
+  } catch {
+    return failed("The payment window could not open. Please reload the page and try again.");
+  }
   if (outcome === "dismissed") return { status: "dismissed" };
 
   for (let i = 0; i < 12; i += 1) {
