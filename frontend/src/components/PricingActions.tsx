@@ -6,6 +6,7 @@ import { formatDate, startCheckout } from "../lib/billing";
 import { trackProInterest } from "../lib/events";
 import { fetchPlan, type PaidPlan, type PlanInfo } from "../lib/plan";
 import { getSession } from "../lib/supabase";
+import { CheckoutSummary } from "./CheckoutSummary";
 import { Html } from "./OSWindow";
 
 const KEY = (plan: PaidPlan) => `rs_pricing_interest_${plan}`;
@@ -53,6 +54,7 @@ export function PricingActions() {
   const [busy, setBusy] = useState<PaidPlan | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const notice = useRef<HTMLParagraphElement>(null);
+  const [review, setReview] = useState<PaidPlan | null>(null);
 
   // The result of a click must be on screen: a message below the plan columns is off-screen on a laptop.
   useEffect(() => {
@@ -74,6 +76,7 @@ export function PricingActions() {
 
   const info = typeof load === "object" ? load : null;
   const checkout = info?.checkout === true;
+  const reviewCard = catalog.find((c) => c.id === review);
   const renewal = formatDate(info?.subscription?.currentPeriodEnd);
 
   async function notify(plan: PaidPlan) {
@@ -93,10 +96,7 @@ export function PricingActions() {
   }
 
   async function subscribe(plan: PaidPlan) {
-    if (!user) {
-      openAccount("signin");
-      return;
-    }
+    setReview(null);
     setBusy(plan);
     setMessage(null);
     const r = await startCheckout(plan);
@@ -155,7 +155,7 @@ export function PricingActions() {
           className={primary}
           aria-label={`${switching ? "Switch to" : "Subscribe to"} ${card.name}`}
           disabled={!info || busy !== null}
-          onClick={() => void subscribe(plan)}
+          onClick={() => (user ? setReview(plan) : openAccount("signin"))}
         >
           {busy === plan ? "Opening payment..." : switching ? `Switch to ${card.name}` : "Subscribe"}
         </button>
@@ -172,6 +172,17 @@ export function PricingActions() {
         <p ref={notice} role={message.error ? "alert" : "status"} className="rs-plan-notice" data-error={message.error === true}>
           {message.text}
         </p>
+      ) : null}
+      {review && reviewCard ? (
+        <CheckoutSummary
+          plan={reviewCard.name}
+          priceInr={reviewCard.priceInr}
+          features={LIMITS.map(([key, label]) => [label, reviewCard[key]])}
+          switching={info?.plan === "developer" || info?.plan === "pro"}
+          testMode={info?.testMode === true}
+          onClose={() => setReview(null)}
+          onContinue={() => void subscribe(review)}
+        />
       ) : null}
       <div className="rs-plans">
         {catalog.map((card) => (
