@@ -90,7 +90,7 @@ export async function startCheckout(plan: PaidPlan): Promise<CheckoutResult> {
       key: data.keyId!,
       subscription_id: data.subscriptionId!,
       name: "REPO-SIGHT",
-      description: `${data.label ?? "Paid"} plan, billed monthly`,
+      description: `${data.label ?? "Paid"} plan, monthly. Cancel any time.`,
       prefill: data.email ? { email: data.email } : undefined,
       theme: { color: "#111111" },
       handler: () => resolve("paid"),
