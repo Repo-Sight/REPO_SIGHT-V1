@@ -23,6 +23,8 @@ export interface PlanInfo {
   enforced?: boolean;
   /** true only when checkout and its webhook are fully configured on the server. Missing on older servers: treat as false. */
   checkout?: boolean;
+  /** true when the server holds Razorpay test keys. */
+  testMode?: boolean;
   /** The paid subscription of a signed-in paid user; null for Free. */
   subscription?: { plan: PaidPlan; status: string; currentPeriodEnd: string | null; cancelRequestedAt: string | null } | null;
 }
