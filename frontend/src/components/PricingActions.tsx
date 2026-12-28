@@ -147,16 +147,22 @@ export function PricingActions() {
       );
     }
     const switching = info?.plan === "developer" || info?.plan === "pro";
+    // One wrapper: each plan card is a 5-row subgrid, so the button and its note must share a row.
     return (
-      <button
-        type="button"
-        className={primary}
-        aria-label={`${switching ? "Switch to" : "Subscribe to"} ${card.name}`}
-        disabled={!info || busy !== null}
-        onClick={() => void subscribe(plan)}
-      >
-        {busy === plan ? "Opening payment..." : switching ? `Switch to ${card.name}` : "Subscribe"}
-      </button>
+      <div>
+        <button
+          type="button"
+          className={primary}
+          aria-label={`${switching ? "Switch to" : "Subscribe to"} ${card.name}`}
+          disabled={!info || busy !== null}
+          onClick={() => void subscribe(plan)}
+        >
+          {busy === plan ? "Opening payment..." : switching ? `Switch to ${card.name}` : "Subscribe"}
+        </button>
+        {checkout ? (
+          <p className="mt-1.5 text-center text-xs text-muted">₹{card.priceInr} today, then monthly. Cancel any time.</p>
+        ) : null}
+      </div>
     );
   }
 
