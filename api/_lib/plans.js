@@ -228,6 +228,7 @@ export async function handlePlan(req, res, deps = {}) {
       enforced: process.env.DAILY_LIMITS !== "0",
       // true only when Razorpay checkout AND its webhook are fully configured (api/_lib/razorpay.js).
       checkout: razorpayConfig(deps.env ?? process.env).enabled,
+      testMode: razorpayConfig(deps.env ?? process.env).mode === "test",
       subscription,
     });
   } catch (err) {
