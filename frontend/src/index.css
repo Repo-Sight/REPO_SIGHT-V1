@@ -1481,3 +1481,28 @@
   border-top: 2px solid var(--color-line);
   padding-top: 0.6rem;
 }
+
+/* Order review shown before the Razorpay window */
+.rs-checkout {
+  margin: auto;
+  width: min(26rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+.rs-checkout::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+.rs-checkout-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+.rs-checkout-total {
+  margin: 0.75rem 0;
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--color-line);
+}
