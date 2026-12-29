@@ -167,7 +167,7 @@ export async function getSubscriptionInfo(supabase, userId) {
   try {
     const { data, error } = await supabase
       .from("user_plans")
-      .select("plan, status, current_period_end, cancel_requested_at")
+      .select("plan, status, current_period_end, cancel_requested_at, provider_subscription_id")
       .eq("user_id", userId)
       .maybeSingle();
     if (error) throw error;
@@ -177,6 +177,7 @@ export async function getSubscriptionInfo(supabase, userId) {
       status: data.status,
       currentPeriodEnd: data.current_period_end ?? null,
       cancelRequestedAt: data.cancel_requested_at ?? null,
+      ...(String(data.provider_subscription_id ?? "").startsWith("order_") ? { renews: false } : {}),
     };
   } catch (err) {
     console.error("subscription lookup failed:", err?.message ?? err?.code ?? "unknown");
@@ -229,6 +230,7 @@ export async function handlePlan(req, res, deps = {}) {
       // true only when Razorpay checkout AND its webhook are fully configured (api/_lib/razorpay.js).
       checkout: razorpayConfig(deps.env ?? process.env).enabled,
       testMode: razorpayConfig(deps.env ?? process.env).mode === "test",
+      oneTime: razorpayConfig(deps.env ?? process.env).oneTime,
       subscription,
     });
   } catch (err) {
