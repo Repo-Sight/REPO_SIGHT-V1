@@ -67,13 +67,15 @@ export function PlanSummary() {
       {sub ? (
         <div className="mt-2 text-sm">
           <p>
-            {sub.cancelRequestedAt
-              ? `Cancelled: your ${info.limits.label} plan ends${date ? ` on ${date}` : " at the end of the paid period"}.`
-              : date
-                ? `Renews monthly. Next payment on ${date}.`
-                : "Renews monthly."}
+            {sub.renews === false
+              ? `Your ${info.limits.label} plan ends${date ? ` on ${date}` : " after 30 days"}. It does not renew.`
+              : sub.cancelRequestedAt
+                ? `Cancelled: your ${info.limits.label} plan ends${date ? ` on ${date}` : " at the end of the paid period"}.`
+                : date
+                  ? `Renews monthly. Next payment on ${date}.`
+                  : "Renews monthly."}
           </p>
-          {!sub.cancelRequestedAt ? (
+          {!sub.cancelRequestedAt && sub.renews !== false ? (
             confirming ? (
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <span>Stop renewing? You keep the plan until the end of the paid period.</span>
