@@ -15,8 +15,11 @@ import { getSupabase, getUserFromRequest } from "./supabase.js";
 import { applyBillingEvent } from "./billing.js";
 import { PLANS, effectivePlan } from "./plans.js";
 import {
+  SUBSCRIPTION_ID_RE,
   cancelSubscription,
+  createOrder,
   createSubscription,
+  mapOrderEvent,
   mapSubscriptionEvent,
   razorpayConfig,
   verifyWebhookSignature,
@@ -31,8 +34,8 @@ const header = (req, name) => {
 };
 
 /**
- * The exact bytes of the request body, read with "data"/"end" events (what Vercel's runtime replays and what the
- * documented raw-body approach uses). Never touches req.body. Rejects {code:"too_large"} past the limit.
+- The exact bytes of the request body, read with "data"/"end" events (what Vercel's runtime replays and what the
+- documented raw-body approach uses). Never touches req.body. Rejects {code:"too_large"} past the limit.
  */
 export function readRawBody(req, limit) {
   return new Promise((resolve, reject) => {
@@ -133,7 +136,11 @@ export async function handleWebhook(req, res, deps = {}) {
     return void res.status(200).json({ ok: true, ignored: "not_json" });
   }
 
-  const mapped = mapSubscriptionEvent(body, header(req, "x-razorpay-event-id"), cfg);
+  const eventId = header(req, "x-razorpay-event-id");
+  const mapped =
+    body?.event === "order.paid"
+      ? mapOrderEvent(body, eventId, { developer: PLANS.developer.priceMonthlyInr, pro: PLANS.pro.priceMonthlyInr })
+      : mapSubscriptionEvent(body, eventId, cfg);
   if (mapped.kind === "ignore") return void res.status(200).json({ ok: true, ignored: mapped.reason });
   if (mapped.kind === "invalid") {
     // A 4xx makes Razorpay retry for a day and then switch the webhook off, so answer 200 and make noise instead.
@@ -220,6 +227,30 @@ export async function handleCheckout(req, res, deps = {}) {
         ? row.provider_subscription_id
         : null;
 
+    if (cfg.oneTime) {
+      // An auto-renewing subscription would keep charging beside a one-time purchase.
+      if (replaces && SUBSCRIPTION_ID_RE.test(replaces) && !row.cancel_requested_at) {
+        return void res.status(409).json({ error: "Cancel your current plan under My scans first.", code: "cancel_first" });
+      }
+      let order;
+      try {
+        const priceInr = PLANS[plan].priceMonthlyInr;
+        order = await createOrder(cfg, { plan, userId: user.id, priceInr }, deps.fetchImpl ?? fetch);
+      } catch (err) {
+        console.error("checkout: order not created:", err?.message ?? "unknown", err?.description ?? "");
+        return void res.status(502).json({ error: "Could not start checkout. Please try again in a moment." });
+      }
+      return void res.status(200).json({
+        keyId: cfg.keyId,
+        mode: cfg.mode,
+        orderId: order.id,
+        plan,
+        label: PLANS[plan].label,
+        priceMonthlyInr: PLANS[plan].priceMonthlyInr,
+        email: user.email ?? null,
+      });
+    }
+
     let sub;
     try {
       sub = await createSubscription(cfg, { plan, userId: user.id, replaces }, deps.fetchImpl ?? fetch);
@@ -263,7 +294,7 @@ export async function handleCancel(req, res, deps = {}) {
     if (!user) return void res.status(401).json({ error: "Sign in to manage your plan.", code: "auth_required" });
 
     const row = await loadPlanRow(supabase, user.id);
-    if (!row || effectivePlan(row) === "free" || row.provider !== "razorpay" || !row.provider_subscription_id) {
+    if (!row || effectivePlan(row) === "free" || row.provider !== "razorpay" || !SUBSCRIPTION_ID_RE.test(row.provider_subscription_id ?? "")) {
       return void res.status(404).json({ error: "You have no paid plan to cancel.", code: "no_subscription" });
     }
     if (row.cancel_requested_at) {
