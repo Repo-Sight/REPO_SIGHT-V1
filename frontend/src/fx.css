@@ -1,0 +1,26 @@
+/* Visual effects. Unlayered. Motion only with no-preference. */
+.rs-win[data-focused="true"] { box-shadow: 0 0 0 1px rgb(142 168 196/.45), 0 18px 60px -12px rgb(142 168 196/.28); }
+.rs-wall[data-paused="true"] * { animation-play-state: paused !important; }
+.rs-wall::after { content:""; position:absolute; inset:0; background:radial-gradient(120% 100% at 50% 40%, transparent 55%, rgb(0 0 0/.45)); }
+.rs-spot { position:absolute; left:-260px; top:-260px; width:520px; height:520px; z-index:1; background:radial-gradient(closest-side, rgb(142 168 196/.14), transparent); translate: var(--mx,-999px) var(--my,-999px); }
+.rs-grade { position:relative; overflow:hidden; box-shadow:0 0 36px -6px rgb(142 168 196/.7); }
+#app-container form[aria-busy="true"] { position:relative; }
+#app-container form[aria-busy="true"]::after { content:""; position:absolute; left:0; right:0; bottom:-10px; height:2px; background:linear-gradient(90deg, transparent, var(--color-signal), transparent); }
+@media (min-width:768px) and (max-width:1099.98px) {
+  .rs-win[data-geo="default"][data-kind="home"], .rs-win[data-geo="default"][data-kind="page"] { left:118px; right:118px; width:auto; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rs-scene { translate: var(--px,0) var(--py,0); transition: translate .3s ease-out; }
+  .rs-btn { transition: transform .15s, filter .15s; }
+  .rs-btn:hover:not([disabled]) { transform:translateY(-2px); filter:brightness(1.08); }
+  .rs-btn:active:not([disabled]) { transform:translateY(1px); }
+  .rs-grade::after { content:""; position:absolute; inset:0; background:linear-gradient(105deg, transparent 35%, rgb(255 255 255/.55), transparent 65%); transform:translateX(-120%); animation:rs-sweep 1s .3s ease-out; }
+  .rs-grow { transform-origin:left; animation:rs-grow .8s ease-out; }
+  #app-container form[aria-busy="true"]::after { animation:rs-sweep 1.2s linear infinite; }
+  #app-container:has(form[aria-busy="true"]) .rs-cube { animation:rs-wave 1.2s ease-in-out infinite; }
+  #app-container:has(form[aria-busy="true"]) .rs-cube:nth-of-type(3n+2) { animation-delay:.15s; }
+  #app-container:has(form[aria-busy="true"]) .rs-cube:nth-of-type(3n) { animation-delay:.3s; }
+}
+@keyframes rs-sweep { from { transform:translateX(-120%) } to { transform:translateX(120%) } }
+@keyframes rs-grow { from { transform:scaleX(0) } }
+@keyframes rs-wave { 50% { translate:0 0 28px; filter:brightness(1.35) } }
