@@ -42,7 +42,7 @@ export function AuditExport({ report }: { report: ScanReport }) {
 
   return (
     <>
-      <div className="border-2 border-black bg-white p-3">
+      <div className="rounded-md border border-line bg-white p-3">
         <button type="button" className="font-mono text-xs font-bold underline" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? "Hide PDF export" : "Download a PDF audit"}
         </button>
@@ -60,7 +60,7 @@ export function AuditExport({ report }: { report: ScanReport }) {
                   value={preparedFor}
                   onChange={(e) => setPreparedFor(e.target.value)}
                   placeholder="Person, team or project name"
-                  className="mt-1 w-full border-2 border-black bg-white px-2 py-1 font-mono text-xs"
+                  className="mt-1 w-full rounded-md border border-line bg-white px-2 py-1 font-mono text-xs"
                 />
               </div>
               <div>
@@ -74,7 +74,7 @@ export function AuditExport({ report }: { report: ScanReport }) {
                   value={preparedBy}
                   onChange={(e) => setPreparedBy(e.target.value)}
                   placeholder="Your name or company"
-                  className="mt-1 w-full border-2 border-black bg-white px-2 py-1 font-mono text-xs"
+                  className="mt-1 w-full rounded-md border border-line bg-white px-2 py-1 font-mono text-xs"
                 />
               </div>
             </div>
