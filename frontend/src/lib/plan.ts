@@ -25,8 +25,10 @@ export interface PlanInfo {
   checkout?: boolean;
   /** true when the server holds Razorpay test keys. */
   testMode?: boolean;
+  /** true when a purchase is one payment for 30 days, with no auto-renewal. */
+  oneTime?: boolean;
   /** The paid subscription of a signed-in paid user; null for Free. */
-  subscription?: { plan: PaidPlan; status: string; currentPeriodEnd: string | null; cancelRequestedAt: string | null } | null;
+  subscription?: { plan: PaidPlan; status: string; currentPeriodEnd: string | null; cancelRequestedAt: string | null; renews?: boolean } | null;
 }
 
 const PLAN_CHANGED = "rs:plan-changed";
