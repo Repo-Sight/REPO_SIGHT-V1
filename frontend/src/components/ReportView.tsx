@@ -149,9 +149,14 @@ function ReportBodyInner({ report, onNewScan }: { report: ScanReport; onNewScan:
       </div>
 
       <PartialNotice report={report} />
-      <SharePanel report={report} />
-      <ExportPanel report={report} />
-      <AuditExport report={report} />
+     <details>
+        <summary className="rs-btn rs-btn-ghost inline-flex cursor-pointer">Share and export</summary>
+        <div className="mt-3 space-y-3">
+          <SharePanel report={report} />
+          <ExportPanel report={report} />
+          <AuditExport report={report} />
+        </div>
+      </details>
 
       <div role="tablist" aria-label="Report sections" className="rs-tabs">
         {TABS.map((t) => (
@@ -308,15 +313,10 @@ function OverviewTab({ report }: { report: ScanReport }) {
 
   return (
     <div className="space-y-6">
-      <TrendCallout report={report} />
-      <TrendPanel report={report} />
-      <BaselinePanel report={report} />
-      <WatchPanel report={report} />
-      <ProInterest />
-      <FixNowCard report={report} />
+     
       <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
         <div className={`${card} flex items-center gap-4 p-4`}>
-          <div className="rounded-md border border-line bg-signal px-5 py-2 font-mono text-5xl font-black" aria-label={`Grade ${p.healthGrade}`}>
+          <div className="rounded-md border border-line rs-grade bg-signal px-5 py-2 font-mono text-5xl font-black" aria-label={`Grade ${p.healthGrade}`}>
             {p.healthGrade}
           </div>
           <div>
@@ -335,6 +335,12 @@ function OverviewTab({ report }: { report: ScanReport }) {
         </div>
       </div>
 
+      <TrendCallout report={report} />
+      <TrendPanel report={report} />
+      <BaselinePanel report={report} />
+      <WatchPanel report={report} />
+      <FixNowCard report={report} />
+      <ProInterest />
       <LanguageMix report={report} />
 
       <NotAnalyzed list={report.unanalyzedLanguages ?? []} />
@@ -1319,7 +1325,7 @@ function ScoringTab({ report }: { report: ScanReport }) {
               aria-valuemax={100}
               aria-valuenow={Math.round(c.score)}
             >
-              <div className="h-full bg-signal" style={{ width: `${c.score}%` }} />
+               <div className="rs-grow h-full bg-signal" style={{ width: `${c.score}%` }} />
             </div>
             <p className="mt-2 font-mono text-xs">{Math.round(c.score)}/100 · {c.describe(p)}</p>
             {c.score < 100 ? <p className="mt-1 text-sm">{c.tip}</p> : null}
