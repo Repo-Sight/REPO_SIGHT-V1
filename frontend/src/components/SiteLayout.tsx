@@ -339,7 +339,7 @@ export function SiteLayout() {
 
             {/* Desktop viewport: icons underneath, the window layer on top, everything clipped to this box. */}
             <div className="relative min-h-0 flex-1 overflow-clip" onContextMenu={onDesktopContext}>
-              <Wallpaper />
+              <Wallpaper paused={covered} />
               <Desktop covered={covered} />
               <div ref={layerRef} data-app="WindowList" className="pointer-events-none absolute inset-0 z-10">
                 {state.wins.map((w) => (
