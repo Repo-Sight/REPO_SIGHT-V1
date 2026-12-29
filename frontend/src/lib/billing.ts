@@ -4,7 +4,9 @@ import { fetchPlan, notifyPlanChanged, type PaidPlan } from "./plan";
 /** Razorpay Checkout (https://checkout.razorpay.com/v1/checkout.js), only the parts used here. */
 interface RazorpayOptions {
   key: string;
-  subscription_id: string;
+  subscription_id?: string;
+  order_id?: string;
+  config?: { display: { hide: { method: string }[]; preferences: { show_default_blocks: boolean } } };
   name: string;
   description: string;
   prefill?: { email?: string };
@@ -71,11 +73,15 @@ export async function startCheckout(plan: PaidPlan): Promise<CheckoutResult> {
     error?: string;
     keyId?: string;
     subscriptionId?: string;
+    orderId?: string;
+    mode?: string | null;
     label?: string;
     email?: string | null;
   } | null;
   if (res.status === 401) return { status: "auth_required" };
-  if (!res.ok || !data?.keyId || !data.subscriptionId) return failed(data?.error ?? "Could not start checkout. Please try again.");
+  if (!res.ok || !data?.keyId || !(data.subscriptionId || data.orderId)) {
+    return failed(data?.error ?? "Could not start checkout. Please try again.");
+  }
 
   try {
     await loadCheckout();
@@ -88,9 +94,11 @@ export async function startCheckout(plan: PaidPlan): Promise<CheckoutResult> {
   const opened = new Promise<"paid" | "dismissed">((resolve) => {
     new Razorpay({
       key: data.keyId!,
-      subscription_id: data.subscriptionId!,
+      ...(data.orderId ? { order_id: data.orderId } : { subscription_id: data.subscriptionId! }),
       name: "REPO-SIGHT",
-      description: `${data.label ?? "Paid"} plan, monthly. Cancel any time.`,
+      description: `${data.label ?? "Paid"} plan, ${data.orderId ? "30 days. No auto-renewal." : "monthly. Cancel any time."}`,
+      // A UPI QR cannot be scanned in Razorpay test mode, so do not offer one there.
+      ...(data.mode === "test" ? { config: { display: { hide: [{ method: "upi" }], preferences: { show_default_blocks: true } } } } : {}),
       prefill: data.email ? { email: data.email } : undefined,
       theme: { color: "#111111" },
       handler: () => resolve("paid"),
