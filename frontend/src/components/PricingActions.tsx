@@ -160,7 +160,9 @@ export function PricingActions() {
           {busy === plan ? "Opening payment..." : switching ? `Switch to ${card.name}` : "Subscribe"}
         </button>
         {checkout ? (
-          <p className="mt-1.5 text-center text-xs text-muted">₹{card.priceInr} today, then monthly. Cancel any time.</p>
+          <p className="mt-1.5 text-center text-xs text-muted">
+            {info?.oneTime ? "One-time payment. No auto-renewal." : `₹${card.priceInr} a month. Cancel any time.`}
+          </p>
         ) : null}
       </div>
     );
@@ -180,6 +182,7 @@ export function PricingActions() {
           features={LIMITS.map(([key, label]) => [label, reviewCard[key]])}
           switching={info?.plan === "developer" || info?.plan === "pro"}
           testMode={info?.testMode === true}
+          oneTime={info?.oneTime === true}
           onClose={() => setReview(null)}
           onContinue={() => void subscribe(review)}
         />
@@ -192,7 +195,9 @@ export function PricingActions() {
             </h2>
             <p className="flex items-baseline gap-1.5">
               <span className="text-4xl font-bold tabular-nums tracking-tight">₹{card.priceInr}</span>
-              <span className="text-sm text-muted">{card.priceInr ? "a month" : "no card needed"}</span>
+              <span className="text-sm text-muted">
+                {card.priceInr ? (info?.oneTime ? "for 30 days" : "a month") : "no card needed"}
+              </span>
             </p>
             <p className="text-sm text-muted">{card.summary}</p>
             {action(card)}
@@ -208,25 +213,32 @@ export function PricingActions() {
         ))}
       </div>
 
-      <p className="mt-3 text-sm text-muted">
-        {info && !checkout ? (
-          "Paid plans are not open yet. We count the click, collect no email, and charge nothing."
-        ) : load === "error" ? (
-          "We could not check your plan just now. Check your connection and try again."
-        ) : (
-          <>
-            {info && !user ? "You sign in with GitHub before paying. " : ""}
-            Billed monthly in INR through Razorpay. Cancel any time and keep the plan to the end of the paid period. Switching
-            plans starts a new billing cycle that day, and unused days are not refunded.{" "}
-            <a href="/refund.html" className="underline">
-              Refund policy
-            </a>
-          </>
-        )}
-      </p>
+      {info?.oneTime ? (
+        <p className="mt-3 text-sm text-muted">
+          One-time payment in INR through Razorpay for 30 days of the plan. Nothing renews automatically.
+        </p>
+      ) : (
+        <p className="mt-3 text-sm text-muted">
+          {info && !checkout ? (
+            "Paid plans are not open yet. We count the click, collect no email, and charge nothing."
+          ) : load === "error" ? (
+            "We could not check your plan just now. Check your connection and try again."
+          ) : (
+            <>
+              {info && !user ? "You sign in with GitHub before paying. " : ""}
+              Billed monthly in INR through Razorpay. Cancel any time and keep the plan to the end of the paid period. Switching
+              plans starts a new billing cycle that day, and unused days are not refunded.{" "}
+              <a href="/refund.html" className="underline">
+                Refund policy
+              </a>
+            </>
+          )}
+        </p>
+      )}
       {info?.subscription && renewal ? (
         <p className="mt-1 text-sm">
-          {info.subscription.cancelRequestedAt ? "Your plan ends" : "Your plan renews"} on {renewal}. Manage it under My scans.
+          {info.subscription.cancelRequestedAt || info.subscription.renews === false ? "Your plan ends" : "Your plan renews"} on{" "}
+          {renewal}. Manage it under My scans.
         </p>
       ) : null}
     </section>
