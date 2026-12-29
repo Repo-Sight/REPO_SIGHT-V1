@@ -122,3 +122,7 @@ Checkout opens only when all five are valid: `GET /api/scans/plan` then answers 
 7. Only then: live keys, live plans and a live webhook in Production scope, a real card for the lowest plan, and a refund of it to prove the policy works.
 
 Not built: refunds are done by hand in the Razorpay Dashboard; plan changes at the end of the cycle (Razorpay's `schedule_change_at`) are not used because the entity's plan id during a scheduled change is not documented; there is no invoice or tax handling.
+
+## One-time purchases (`RAZORPAY_ONE_TIME=1`)
+
+Sells 30 days of a plan as a single Razorpay order: no mandate, no auto-renewal. Add the `order.paid` event to the Razorpay webhook. Unset the variable to go back to subscriptions. The terms and refund pages still describe subscriptions; update them before using this in production.
