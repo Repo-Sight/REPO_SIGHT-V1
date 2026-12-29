@@ -52,6 +52,8 @@ export function razorpayConfig(env = process.env) {
     webhookReady,
     // Checkout opens only when the webhook can also be verified: a customer who pays must always get the plan.
     enabled: checkoutReady && webhookReady,
+    // RAZORPAY_ONE_TIME=1 sells 30 days as a single order: no mandate, no auto-renewal.
+    oneTime: env.RAZORPAY_ONE_TIME === "1",
     mode: keyId ? (keyId.startsWith("rzp_live_") ? "live" : "test") : null,
   };
 }
@@ -96,11 +98,11 @@ const ENTITY_STATUS = {
 };
 
 /**
- * One verified, parsed webhook body -> what to do with it.
- *   { kind: "ignore",  reason }   answer 200, nothing to apply
- *   { kind: "invalid", reason }   our mapping cannot read it: log, answer 200 (a 4xx would make Razorpay retry for a day)
- *   { kind: "event",   event, replaces }   event is for applyBillingEvent(); replaces is an old subscription id to cancel first
- * The user id comes from `notes.user_id`, which only our own checkout call sets (never from an email address).
+- One verified, parsed webhook body -> what to do with it.
+-   { kind: "ignore",  reason }   answer 200, nothing to apply
+-   { kind: "invalid", reason }   our mapping cannot read it: log, answer 200 (a 4xx would make Razorpay retry for a day)
+-   { kind: "event",   event, replaces }   event is for applyBillingEvent(); replaces is an old subscription id to cancel first
+- The user id comes from `notes.user_id`, which only our own checkout call sets (never from an email address).
  */
 export function mapSubscriptionEvent(body, eventId, cfg) {
   const name = typeof body?.event === "string" ? body.event : "";
@@ -188,4 +190,47 @@ export async function createSubscription(cfg, { plan, userId, replaces = null },
 export async function cancelSubscription(cfg, subscriptionId, atCycleEnd, fetchImpl = fetch) {
   if (!SUBSCRIPTION_ID_RE.test(subscriptionId)) throw new Error("bad subscription id");
   return call(cfg, "POST", `/subscriptions/${subscriptionId}/cancel`, { cancel_at_cycle_end: Boolean(atCycleEnd) }, fetchImpl);
+}
+
+// ---- One-time purchases (RAZORPAY_ONE_TIME=1) ------------------------------------------------------------------------
+
+export const ORDER_ID_RE = /^order_[A-Za-z0-9]{6,40}$/;
+export const ONE_TIME_DAYS = 30;
+
+export async function createOrder(cfg, { plan, userId, priceInr }, fetchImpl = fetch) {
+  const notes = { user_id: userId, plan, one_time: "1" };
+  const data = await call(cfg, "POST", "/orders", { amount: priceInr * 100, currency: "INR", notes }, fetchImpl);
+  if (typeof data?.id !== "string" || !ORDER_ID_RE.test(data.id)) throw new Error("Razorpay returned no order id");
+  return data;
+}
+
+/** `order.paid` for an order made by createOrder: 30 days of the plan from the event time. */
+export function mapOrderEvent(body, eventId, prices) {
+  const order = body?.payload?.order?.entity;
+  const notes = order?.notes;
+  if (notes?.one_time !== "1") return { kind: "ignore", reason: "not_a_one_time_order" };
+  if (typeof notes.user_id !== "string" || !UUID_RE.test(notes.user_id)) return { kind: "ignore", reason: "no_user_id" };
+  const price = notes.plan === "developer" || notes.plan === "pro" ? prices[notes.plan] : null;
+  if (!price) return { kind: "ignore", reason: "unknown_plan" };
+  if (order.currency !== "INR" || !(Number(order.amount_paid) >= price * 100)) return { kind: "invalid", reason: "amount mismatch" };
+  if (typeof eventId !== "string" || eventId.length === 0 || eventId.length > 200) return { kind: "invalid", reason: "missing event id" };
+  const createdAt = Number(body.created_at);
+  if (!Number.isFinite(createdAt) || createdAt <= 0) return { kind: "invalid", reason: "missing created_at" };
+  if (typeof order.id !== "string" || !ORDER_ID_RE.test(order.id)) return { kind: "invalid", reason: "bad order id" };
+  return {
+    kind: "event",
+    replaces: null,
+    event: {
+      provider: "razorpay",
+      eventId,
+      type: "order.paid",
+      occurredAt: new Date(createdAt * 1000).toISOString(),
+      userId: notes.user_id.toLowerCase(),
+      plan: notes.plan,
+      status: "active",
+      customerId: null,
+      subscriptionId: order.id,
+      currentPeriodEnd: new Date((createdAt + ONE_TIME_DAYS * 86400) * 1000).toISOString(),
+    },
+  };
 }
