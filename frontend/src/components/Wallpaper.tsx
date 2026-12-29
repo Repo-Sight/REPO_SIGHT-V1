@@ -94,7 +94,28 @@ const ROWS: [number, number][] = [
   [4, 9],
 ];
 
-export function Wallpaper() {
+export function Wallpaper({ paused }: { paused: boolean }) {
+  useEffect(() => {
+    if (paused || !window.matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)").matches) return;
+    let frame = 0;
+    const move = (e: PointerEvent) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const el = root.current;
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        el.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        el.style.setProperty("--my", `${e.clientY - r.top}px`);
+        el.style.setProperty("--px", `${(0.5 - e.clientX / window.innerWidth) * 18}px`);
+        el.style.setProperty("--py", `${(0.5 - e.clientY / window.innerHeight) * 12}px`);
+      });
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", move);
+      cancelAnimationFrame(frame);
+    };
+  }, [paused]);
   const root = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   const [narrow, setNarrow] = useState(false);
@@ -123,8 +144,9 @@ export function Wallpaper() {
   const ay = narrow ? 58 : 60;
 
   return (
-    <div ref={root} className="rs-wall" data-ready={ready} aria-hidden="true">
+     <div ref={root} className="rs-wall" data-ready={ready} data-paused={paused} aria-hidden="true">
       <div className="rs-wall-glow" />
+      <div className="rs-spot" />
       <div className="rs-scene" style={{ perspective: `${1700 * scale}px`, perspectiveOrigin: `${ax}% ${ay}%` }}>
         <div className="rs-stage" style={{ left: `${ax}%`, top: `${ay}%`, ["--k" as string]: scale }}>
           <div className="rs-floor">
