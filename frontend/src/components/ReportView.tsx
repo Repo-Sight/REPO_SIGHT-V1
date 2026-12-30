@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useLayoutEffect } from "react";
 import { ApiError, explainFinding, fetchExport, fetchLatestScan, fetchScan, type ExportFormat } from "../lib/api";
 import { AuditExport } from "./AuditExport";
 import { LanguageBar, formatShare, languageShade, sortLanguages } from "./LanguageBar";
@@ -51,6 +51,27 @@ const TIER_STYLE: Record<Tier, string> = {
 };
 
 const card = "rounded-md border border-line bg-white shadow-soft-sm";
+
+function CountUp({ value }: { value: number }) {
+  const [n, setN] = useState(value);
+  useLayoutEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setN(value);
+      return;
+    }
+    setN(0);
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / 800));
+      setN(Math.round(value * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <>{n}</>;
+}
 
 function TierBadge({ tier }: { tier: Tier }) {
   return (
@@ -316,11 +337,11 @@ function OverviewTab({ report }: { report: ScanReport }) {
      
       <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
         <div className={`${card} flex items-center gap-4 p-4`}>
-          <div className="rounded-md border border-line rs-grade bg-signal px-5 py-2 font-mono text-5xl font-black" aria-label={`Grade ${p.healthGrade}`}>
+          <div className="rounded-md border border-line rs-grade bg-signal px-5 py-2 font-mono text-5xl font-black" data-g={p.healthGrade} aria-label={`Grade ${p.healthGrade}`}>
             {p.healthGrade}
           </div>
           <div>
-            <div className="font-mono text-2xl font-black">{Math.round(p.healthScore)}/100</div>
+            <div className="font-mono text-2xl font-black"><CountUp value={Math.round(p.healthScore)} />/100</div>
             <div className="font-mono text-xs uppercase tracking-widest text-ink/70">Code health</div>
           </div>
         </div>
@@ -347,6 +368,9 @@ function OverviewTab({ report }: { report: ScanReport }) {
 
       {counts ? (
         <div className="flex flex-wrap items-center gap-2" aria-label="Findings by severity">
+          <div className="rs-sev" aria-hidden="true">
+            {TIERS.map((t) => (counts[t] ? <i key={t} data-tier={t} className="rs-grow" style={{ flexGrow: counts[t] }} /> : null))}
+          </div>
           {TIERS.map((t) => (
             <span key={t} className="inline-flex items-center gap-1.5 font-mono text-sm">
               <TierBadge tier={t} />
@@ -668,6 +692,8 @@ function FilesTab({ report }: { report: ScanReport }) {
       .sort((a, b) => value[sort](b) - value[sort](a) || b.cyclomaticComplexity - a.cyclomaticComplexity);
   }, [report.files, byPath, query, sort]);
 
+  const maxFindings = Math.max(1, ...rows.map((f) => byPath.get(f.path)?.length ?? 0));
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
@@ -715,6 +741,7 @@ function FilesTab({ report }: { report: ScanReport }) {
             const panelId = `rs-file-${f.path}`;
             return (
               <li key={f.path} className={card}>
+                <span aria-hidden="true" className="rs-heat" style={{ transform: `scaleX(${findings.length / maxFindings})` }} />
                 <button
                   type="button"
                   aria-expanded={isOpen}
