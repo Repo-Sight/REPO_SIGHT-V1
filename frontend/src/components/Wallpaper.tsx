@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { attachPuzzle } from "../lib/cubePuzzle";
 
 /**
- * Desktop wallpaper: an isometric floor of scrolling code and a git graph, with
- * REPO / SIGHT spelled in letter cubes. Decorative only (aria-hidden, no pointer events).
+- Desktop wallpaper: an isometric floor of scrolling code and a git graph, with
+- REPO / SIGHT spelled in letter cubes. Decorative only (aria-hidden, no pointer events).
  *
- * Prerender-safe: the static HTML holds just the grid floor and the nine cubes.
- * The code text and git graph are generated after mount, so no large decorative
- * markup is shipped in every prerendered page and hydration always matches.
- * Everything below is deterministic (no Math.random).
+- Prerender-safe: the static HTML holds just the grid floor and the nine cubes.
+- The code text and git graph are generated after mount, so no large decorative
+- markup is shipped in every prerendered page and hydration always matches.
+- Everything below is deterministic (no Math.random).
  */
 
 const GAP = 134;
@@ -140,6 +141,8 @@ export function Wallpaper({ paused }: { paused: boolean }) {
     return () => ro.disconnect();
   }, []);
 
+  useEffect(() => (paused || !root.current ? undefined : attachPuzzle(root.current)), [paused]);
+
   const ax = narrow ? 50 : 72;
   const ay = narrow ? 58 : 60;
 
@@ -163,11 +166,16 @@ export function Wallpaper({ paused }: { paused: boolean }) {
               const x = (j - (n - 1) / 2) * GAP;
               const y = (ri ? 0.5 : -0.5) * GAP;
               return (
+                <Fragment key={letter + a}>
+                <i className="rs-shadow" style={{ transform: `translate3d(${x}px,${y}px,1px)` }} />
                 <div
-                  key={letter + a}
                   className={`rs-cube ${mat}`}
                   style={{ transform: `translate3d(${x}px,${y}px,56px) rotateX(-90deg)` }}
                 >
+                  <div className="rs-spin">
+                  <div className="rs-face rs-bk" />
+                  <div className="rs-face rs-bt" />
+                  <div className="rs-face rs-lf" />
                   <div className="rs-face rs-fp">
                     <span className="rs-ltr">{letter}</span>
                   </div>
@@ -177,7 +185,9 @@ export function Wallpaper({ paused }: { paused: boolean }) {
                   <div className="rs-face rs-fr">
                     <span className="rs-tag">{tag}</span>
                   </div>
+                  </div>
                 </div>
+                </Fragment>
               );
             }),
           )}
