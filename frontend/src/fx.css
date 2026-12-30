@@ -51,3 +51,16 @@
   }
 }
 @keyframes rs-rise { from { opacity:.3; transform:translateY(24px) } }
+
+/* Puzzle cube: hidden faces, contact shadows, depth and ambience. */
+.rs-spin { position:absolute; inset:0; transform-style:preserve-3d; }
+.rs-bk { transform:rotateX(-90deg) translateZ(56px); --sh:rgb(0 0 0/.4); }
+.rs-bt { transform:rotateX(180deg) translateZ(56px); --sh:rgb(0 0 0/.55); }
+.rs-lf { transform:rotateY(-90deg) translateZ(56px); --sh:rgb(0 0 0/.3); }
+.rs-shadow { position:absolute; left:-95px; top:-95px; width:190px; height:190px; background:radial-gradient(closest-side, rgb(0 0 0/.7), transparent); }
+.rs-wall-glow { background:radial-gradient(55% 55% at 70% 58%, rgb(88 148 220/.26), transparent 70%), radial-gradient(45% 50% at 92% 8%, rgb(150 118 220/.2), transparent 70%), radial-gradient(45% 45% at 18% 95%, rgb(52 170 150/.14), transparent 70%), linear-gradient(160deg, #111d2e, #080b11 65%); }
+.rs-floor { background-color:#0b1320; }
+.rs-code { opacity:.95; }
+@media (min-width:1024px) and (pointer:fine) {
+  .rs-wall::before { content:""; position:absolute; inset:0; z-index:2; backdrop-filter:blur(2.5px); -webkit-mask:linear-gradient(#000 8%, transparent 42%); mask:linear-gradient(#000 8%, transparent 42%); }
+}
