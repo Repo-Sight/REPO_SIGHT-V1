@@ -108,7 +108,7 @@ export const GLYPHS = {
 export type GlyphName = keyof typeof GLYPHS;
 
 const TILE =
-  "grid h-14 w-14 place-items-center rounded-2xl border text-ink shadow-soft-sm transition-transform group-hover:-translate-y-0.5 group-hover:shadow-soft group-focus-visible:-translate-y-0.5";
+  "grid h-12 w-12 place-items-center rounded-2xl border text-ink shadow-soft-sm transition-transform group-hover:-translate-y-0.5 group-hover:shadow-soft group-focus-visible:-translate-y-0.5";
 const LABEL =
   "mt-1.5 block max-w-[7rem] text-center text-[0.72rem] font-medium leading-tight text-ink group-hover:underline";
 
@@ -126,7 +126,7 @@ export function DesktopIcon({
   external?: boolean;
 }) {
   return (
-<li className="pointer-events-auto flex min-h-[84px] w-28 justify-center max-sm:w-auto">      <a
+<li className="pointer-events-auto flex min-h-[76px] w-28 justify-center max-sm:w-auto">      <a
         href={href}
         className="group flex w-20 flex-col items-center rounded-xl p-1 no-underline hover:bg-ink/10"
         {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
@@ -181,7 +181,7 @@ export function DesktopFolder({
     side === "right" ? "lg:left-full lg:ml-2 lg:top-0" : "lg:right-full lg:mr-2 lg:top-0";
 
   return (
-<li className="pointer-events-auto relative flex min-h-[84px] w-28 justify-center max-sm:w-auto">   
+<li className="pointer-events-auto relative flex min-h-[76px] w-28 justify-center max-sm:w-auto">   
   <details ref={ref} className="rs-folder">
         <summary className="group flex w-20 cursor-pointer list-none flex-col items-center rounded-xl p-1 hover:bg-ink/10">
           <span className={`${TILE} ${TONES[tone]}`}>{GLYPHS.folder}</span>
@@ -224,6 +224,7 @@ export interface DesktopItem {
 export const LEFT: DesktopItem[] = [
   { href: "/", label: "Home", glyph: "home", tone: "ink" },
   { href: "/#analyze", label: "Analyze", glyph: "scan", tone: "red" },
+  { href: "/#pipeline", label: "How it works", glyph: "shield", tone: "blue" },
   { href: "/?demo=1", label: "Demo report", glyph: "report", tone: "yellow" },
   {
     href: "",
@@ -266,6 +267,7 @@ export const LEFT: DesktopItem[] = [
 
 export const RIGHT: DesktopItem[] = [
   { href: "/pricing.html", label: "Pricing", glyph: "tag", tone: "red" },
+  { href: "/#features", label: "What you get", glyph: "report", tone: "green" },
   { href: "/about.html", label: "About", glyph: "info", tone: "blue" },
   { href: "/contact.html", label: "Contact", glyph: "mail", tone: "yellow" },
   { href: "/privacy.html", label: "Privacy", glyph: "lock", tone: "green" },
