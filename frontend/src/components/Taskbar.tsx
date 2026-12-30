@@ -6,7 +6,6 @@ import { SITE } from "../site";
 import { AppIcon } from "./AppIcon";
 import { AuthMenu } from "./AuthMenu";
 import { StartMenu } from "./StartMenu";
-import { UpgradeButton } from "./UpgradeButton";
 
 /** Taskbar clock. Renders empty until mounted so prerendered HTML and first hydration match. */
 function Clock() {
@@ -136,7 +135,7 @@ export function Taskbar({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuO
         <nav
           id="site-nav"
           aria-label="Main"
-          className={`${menuOpen ? "flex" : "hidden"} absolute left-0 right-0 top-full mt-1 flex-col gap-1 rounded-lg border border-line bg-paper p-3 shadow-soft-lg lg:static lg:mt-0 lg:flex lg:flex-row lg:items-center lg:gap-1 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
+          className={`${menuOpen ? "flex" : "hidden"} lg:!hidden absolute left-0 right-0 top-full mt-1 flex-col gap-1 rounded-lg border border-line bg-paper p-3 shadow-soft-lg lg:static lg:mt-0 lg:flex lg:flex-row lg:items-center lg:gap-1 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
         >
           {NAV.map((n) => (
             <a key={n.href} href={n.href} className="rs-navlink" onClick={() => setMenuOpen(false)}>
@@ -156,7 +155,7 @@ export function Taskbar({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuO
           <WindowList />
         </nav>
 
-        <div className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto md:flex" role="toolbar" aria-label="Open windows">
+        <div className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] md:flex" role="toolbar" aria-label="Open windows">
           {live.map((w) => (
             <Chip key={w.spec.id} w={w} focused={w.spec.id === focusedId} />
           ))}
@@ -164,7 +163,6 @@ export function Taskbar({ menuOpen, setMenuOpen }: { menuOpen: boolean; setMenuO
 
         <div className="ml-auto flex items-center gap-2 md:ml-0">
           <Clock />
-          <UpgradeButton />
           <AuthMenu />
           {/* Wrapper hides it on phones: the unlayered .rs-btn display rule would beat a `hidden` utility on the link itself. */}
           <span className="hidden md:inline-block">
