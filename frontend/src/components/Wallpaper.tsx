@@ -170,12 +170,20 @@ export function Wallpaper({ paused }: { paused: boolean }) {
                 <i className="rs-shadow" style={{ transform: `translate3d(${x}px,${y}px,1px)` }} />
                 <div
                   className={`rs-cube ${mat}`}
+                  data-x={x}
+                  data-y={y}
                   style={{ transform: `translate3d(${x}px,${y}px,56px) rotateX(-90deg)` }}
                 >
                   <div className="rs-spin">
-                  <div className="rs-face rs-bk" />
-                  <div className="rs-face rs-bt" />
-                  <div className="rs-face rs-lf" />
+                  <div className="rs-face rs-bk">
+                    <span className="rs-ltr">{CUBES[(a + j + 3) % CUBES.length][0]}</span>
+                  </div>
+                  <div className="rs-face rs-bt">
+                    <span className="rs-ltr">{CUBES[(a + j + 5) % CUBES.length][0]}</span>
+                  </div>
+                  <div className="rs-face rs-lf">
+                    <span className="rs-ltr">{CUBES[(a + j + 7) % CUBES.length][0]}</span>
+                  </div>
                   <div className="rs-face rs-fp">
                     <span className="rs-ltr">{letter}</span>
                   </div>
