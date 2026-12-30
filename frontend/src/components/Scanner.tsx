@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { analyzeFile, analyzeRepo, ApiError, MAX_FILE_BYTES } from "../lib/api";
 import { useAuth } from "../lib/authContext";
@@ -24,6 +24,13 @@ export function Scanner() {
   const [filename, setFilename] = useState("");
   const [content, setContent] = useState("");
   const [busy, setBusy] = useState(false);
+  const [secs, setSecs] = useState(0);
+  useEffect(() => {
+    if (!busy) return;
+    setSecs(0);
+    const id = window.setInterval(() => setSecs((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [busy]);
   const [error, setError] = useState<string | null>(null);
   const [quotaHit, setQuotaHit] = useState(false);
   const [quotaTick, setQuotaTick] = useState(0);
@@ -145,10 +152,9 @@ export function Scanner() {
                 Sign in
               </button>{" "}
               or{" "}
-              <button type="button" className="font-bold underline" onClick={() => openAccount("signup")}>
+              <span className="whitespace-nowrap"><button type="button" className="font-bold underline" onClick={() => openAccount("signup")}>
                 Sign up
-              </button>
-              .
+              </button>.</span>
             </p>
           )}
        </div>
@@ -217,7 +223,11 @@ export function Scanner() {
       <QuotaNote refresh={quotaTick} />
 
       <p role="status" aria-live="polite" className="font-mono text-xs text-ink/70">
-        {busy ? "Fetching and analyzing. Large repos can take up to a minute." : ""}
+        {busy ? (
+          <>
+            Fetching and analyzing. Large repos can take up to a minute. <span aria-hidden="true">{secs}s</span>
+          </>
+        ) : null}
       </p>
       {error ? (
         <p role="alert" className="rounded-md border border-line bg-rose/25 px-3 py-2 text-sm font-semibold">
