@@ -23,4 +23,31 @@
 }
 @keyframes rs-sweep { from { transform:translateX(-120%) } to { transform:translateX(120%) } }
 @keyframes rs-grow { from { transform:scaleX(0) } }
-@keyframes rs-wave { 50% { translate:0 0 28px; filter:brightness(1.35) } }
+@keyframes rs-wave { 50% { translate:0 0 28px } }
+
+/* Round 2 */
+.rs-win[data-focused="false"] .rs-win-body { opacity:.75; }
+.rs-sev { display:flex; flex:1 0 100%; gap:2px; height:8px; }
+.rs-sev i { border-radius:99px; background:#8ea8c4; min-width:4px; }
+.rs-sev i[data-tier="critical"] { background:#e0525f; }
+.rs-sev i[data-tier="high"] { background:#d9a441; }
+.rs-sev i[data-tier="medium"] { background:#c9c17a; }
+.rs-heat { display:block; height:3px; background:linear-gradient(90deg,#d9a441,#e0525f); transform-origin:left; }
+#app-container:has(.rs-grade[data-g="A"], .rs-grade[data-g="B"]) .rs-wall { --grade:#5fbf8f; }
+#app-container:has(.rs-grade[data-g="C"]) .rs-wall { --grade:#d9a441; }
+#app-container:has(.rs-grade[data-g="D"], .rs-grade[data-g="F"]) .rs-wall { --grade:#d9707a; }
+.rs-wall::after { background:radial-gradient(75% 70% at 50% 50%, color-mix(in srgb, var(--grade, transparent) 18%, transparent), transparent 80%), radial-gradient(120% 100% at 50% 40%, transparent 55%, rgb(0 0 0/.45)); }
+@media (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .feature-card:hover, .rs-card-win:hover { background-image:radial-gradient(220px at var(--cx,-999px) var(--cy,-999px), rgb(142 168 196/.18), transparent); }
+  .feature-card:hover { transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rs-tab, .group.w-20 > span:first-child { transition:transform .15s; }
+  .rs-tab:hover { transform:translateY(-2px); }
+  .group.w-20:hover > span:first-child { transform:translateY(-3px) scale(1.06); }
+  .rs-btn:not(.rs-btn-ghost):hover:not([disabled]) { box-shadow:0 0 22px -4px var(--color-signal); }
+  @supports (animation-timeline: view()) {
+    .features, .pipeline, .tool-faq, .cta-band { animation:rs-rise linear both; animation-timeline:view(); animation-range:entry 0% entry 25%; }
+  }
+}
+@keyframes rs-rise { from { opacity:.3; transform:translateY(24px) } }
