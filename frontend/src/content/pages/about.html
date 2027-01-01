@@ -1,6 +1,6 @@
 <h1>About REPO-SIGHT</h1>
     <p class="legal-updated">Last updated: December 22, 2026</p>
-    <p>REPO-SIGHT is a free static code analysis tool. Paste a public GitHub URL for a C, C++, Python, Java, TypeScript, JavaScript, C#, Go, or PHP repository, and it reports size, structure, complexity, duplication, security hotspots, technical debt, and rule violations in seconds, with no paywall. Sign-in is optional for public repositories and required for private ones.</p>
+    <p>REPO-SIGHT is a free static code analysis tool. Paste a public GitHub URL for a C, C++, Python, Java, TypeScript, JavaScript, C#, Go, or PHP repository, and it reports size, structure, complexity, duplication, security hotspots, technical debt, and rule violations in seconds, with every metric free for public repositories. Private repositories are on the paid plans.</p>
 
     <h2>What it does</h2>
     <p>The engine behind REPO-SIGHT is a deterministic, five-stage pipeline — scan, lex, parse, aggregate, report — the same one the <code>cma</code> binary runs from the command line. It checks 152 rules across all nine supported languages, flags duplicated code and security hotspots, and can correlate an uploaded LCOV coverage report against the files that need it most, all rolled up into a single project health score. Sign in and it also keeps your last five scans and shows what changed since the previous one, so you can see whether a codebase is actually improving.</p>
@@ -15,12 +15,12 @@
     <p>C, C++, Python, Java, TypeScript, JavaScript, C#, Go, and PHP. Each language has its own lexer, parser, and rule set, tuned to that language's own common pitfalls rather than one generic rule set stretched across all nine.</p>
 
     <h2>What makes it different</h2>
-    <p>REPO-SIGHT isn't an AI code reviewer guessing at what looks wrong in a diff — it's a real parsing engine computing the same metrics a senior engineer would check by hand (cyclomatic complexity, nesting depth, function length, comment density), and for public repositories it doesn't need a GitHub App install or a credit card to see the result, and private repositories need a GitHub sign-in.</p>
+    <p>REPO-SIGHT isn't an AI code reviewer guessing at what looks wrong in a diff — it's a real parsing engine computing the same metrics a senior engineer would check by hand (cyclomatic complexity, nesting depth, function length, comment density), and for public repositories it doesn't need a GitHub App install or a credit card to see the result. Private repositories need a paid plan and a GitHub sign-in.</p>
 
     <h2>Limitations</h2>
     <ul>
       <li>Only the nine languages above are analyzed — files in any other language are skipped, not silently miscounted.</li>
-      <li>Public repositories are scanned from their main or master branch. Private repositories can be scanned if you sign in with GitHub and install the REPO-SIGHT GitHub App on that repository, and are scanned from the default branch. Other branches aren't supported yet.</li>
+      <li>Public repositories are scanned from their main or master branch. Private repositories can be scanned on a paid plan if you sign in with GitHub and install the REPO-SIGHT GitHub App on that repository, and are scanned from the default branch. Other branches aren't supported yet.</li>
       <li>Metrics and findings are heuristic indicators of maintainability and common risk patterns. The security checks are pattern-based hotspots, not a full security audit, a correctness proof, or a substitute for human code review.</li>
       <li>Very large repositories can exceed the analysis time budget. The report then covers the files scanned in time and says how many that was.</li>
     </ul>
@@ -29,7 +29,7 @@
     <p>REPO-SIGHT is built and maintained by Ronak Arora, a solo developer. The project is open source under the Apache 2.0 License.</p>
 
     <h2>How it's funded</h2>
-    <p>Every metric is free and nothing is feature-locked. The free plan has daily limits; the paid Developer and Pro plans raise them and pay for the service. See <a href="/pricing.html">plans and pricing</a>.</p>
+    <p>Every metric is free on public repositories. The free plan has daily limits; the paid Developer and Pro plans add private repositories, raise the limits and pay for the service. See <a href="/pricing.html">plans and pricing</a>.</p>
 
     <h2>Get in touch</h2>
     <p>Questions, bug reports, or feedback can be sent via the <a href="/contact.html">contact page</a> or directly to <a href="mailto:contact.reposight@gmail.com">contact.reposight@gmail.com</a>.</p>
