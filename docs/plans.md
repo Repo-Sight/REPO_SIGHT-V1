@@ -2,11 +2,12 @@
 
 Status (20 Dec 2026): limits, the billing core and Razorpay checkout are built. Checkout stays closed until the Razorpay keys, the two plans and the webhook are set up (see Razorpay setup). It has been tested against a faked Razorpay and a real Postgres, not yet against Razorpay itself: run the test-mode checklist below first.
 
-Everything free today stays free. Plans only change how much you can do each day. Billing is monthly only, no annual price.
+Every metric is free on public repositories. Scanning private repositories is paid (decided 31 Dec 2026); otherwise plans only change how much you can do each day. Billing is monthly only, no annual price.
 
 | | Free | Developer | Pro |
 | --- | --- | --- | --- |
 | Price per month | ₹0 | ₹199 | ₹499 |
+| Private repositories (different ones, any 30 days) | 0 | 5 | 25 |
 | Scans per day | 1 | 5 | 25 |
 | AI explanations per day | 5 | 15 | 50 |
 | Full reports kept | 5 | 25 | 25 |
@@ -22,13 +23,14 @@ A signed-out visitor gets the Free limits, counted per salted hash of the IP add
 | `GET /api/scans/plan` (served by `api/scans/[scanId].js`, no new function) | `handlePlan` in `api/_lib/plans.js` |
 | Meter on scans, file scans and AI explanations | `api/analyze.js`, `api/analyze-file.js`, `api/explain-finding.js` |
 | Watch limit per plan | `api/_lib/watch.js` |
+| Private-repo gate: asked after GitHub says the repo is private, before the download | `admitPrivateRepo` in `api/_lib/plans.js`, `fetchSource` in `api/analyze.js`, `supabase/migrations/20261231_private_repo_slots.sql` |
 | Billing core: validate and apply one provider event | `api/_lib/billing.js` |
 | Razorpay adapter: config, webhook signature, event mapping, subscription calls | `api/_lib/razorpay.js` |
 | Checkout, cancel and the signed webhook (`POST /api/scans/checkout`, `/cancel-plan`, `/razorpay-webhook`, served by `api/scans/[scanId].js`) | `api/_lib/billingRoutes.js` |
 | Razorpay Checkout window, cancel call | `frontend/src/lib/billing.ts` |
 | Tables and SQL functions | `supabase/migrations/20261217_plans.sql`, `20261219_billing_core.sql`, `20261220_razorpay.sql` |
 | Pricing page (subscribe buttons once checkout is open), "Your plan" box (every limit, used today, Cancel), quota message | `frontend/src/content/pages/pricing.html`, `PricingActions.tsx`, `PlanSummary.tsx`, `Scanner.tsx` |
-| Header Upgrade button (signed out, Free, Developer; hidden on Pro), usage meter under the scan button, Upgrade link on a spent explain limit | `UpgradeButton.tsx` (mounted in `Taskbar.tsx`), `QuotaNote.tsx`, `ReportView.tsx` |
+| Usage meter under the scan button, Upgrade link on a spent explain limit | `QuotaNote.tsx`, `ReportView.tsx` |
 | Cancellation and refund policy, terms, privacy | `frontend/src/content/pages/refund.html`, `terms.html`, `privacy.html` |
 
 The GitHub Action and CLI run on the user's machine and are never counted. `analyze-diff` (patch verify) is not metered; it is bounded by its size limits (and by the Vercel Firewall rate limit, if you have set one).
@@ -38,13 +40,16 @@ The GitHub Action and CLI run on the user's machine and are never counted. `anal
 | Variable | Effect |
 | --- | --- |
 | `DAILY_LIMITS=0` | Turns the daily limits off. Plans still decide history and watches. Keep it set in Production until checkout is live (otherwise today's free users drop to 1 scan a day with nothing to buy), and use it as the emergency off switch. `GET /api/scans/plan` reports `enforced: false` while it is set, and the browser then hides the "x of y used" meters. **To make the Free, Developer and Pro limits bite in Production, delete this variable and redeploy.** |
+| `PRIVATE_GATE=0` | Keeps private-repo scans open to every plan. The gate is on only while checkout is open. Existing users scan private repos free today, so before opening checkout in Production, set this, announce the date, then delete it. |
 | `USAGE_HASH_SALT` | Salt for the signed-out IP hash. Falls back to the service key, then to a fixed string. Set a long random value in Production. |
 
-The meter fails open: a missing table or a Supabase error logs and lets the request through. A refund is given back for failures that did no real work (see `shouldRefund`).
+The meter fails open: a missing table or a Supabase error logs and lets the request through. A refund is given back for failures that did no real work (see `shouldRefund`). The private-repo gate refuses Free whatever the database says, and lets a paid user through if the slot table cannot be used. A scan that fails gives back a place it newly took.
+
+The GitHub Action and CLI still scan private code for free on the user's own machine. What is sold is the hosted scan and what comes with it.
 
 ## SQL
 
-Run `supabase/migrations/v3-migrations-combined.sql` in the Supabase SQL editor of each project (preview, then production). It is idempotent and in date order. The two plan migrations are the last two sections. Tested on Postgres 16, twice in a row.
+Run `supabase/migrations/v3-migrations-combined.sql` in the Supabase SQL editor of each project (preview, then production). It is idempotent and in date order. Private repositories need the last section, `20261231_private_repo_slots.sql`; it can be run on its own if the rest is already applied. Tested on Postgres 16.
 
 ## Billing core contract
 
@@ -119,7 +124,8 @@ Checkout opens only when all five are valid: `GET /api/scans/plan` then answers 
 4. Subscribe to Pro while on Developer: the old subscription is cancelled in Razorpay, the new one is active, the plan is Pro.
 5. Use Razorpay's "resend webhook" on one event: the log shows 200 and `billing_events` still has one row for it (duplicate).
 6. Check that `total_count` 120 is accepted. If Razorpay rejects it, set `RAZORPAY_TOTAL_COUNT` lower.
-7. Only then: live keys, live plans and a live webhook in Production scope, a real card for the lowest plan, and a refund of it to prove the policy works.
+7. Private repos: on a Free account a private scan answers "on the Developer and Pro plans"; on Developer it works, and a sixth different private repo is refused. A public repo scanned with the Private box ticked stays free.
+8. Only then: live keys, live plans and a live webhook in Production scope, a real card for the lowest plan, and a refund of it to prove the policy works.
 
 Not built: refunds are done by hand in the Razorpay Dashboard; plan changes at the end of the cycle (Razorpay's `schedule_change_at`) are not used because the entity's plan id during a scheduled change is not documented; there is no invoice or tax handling.
 
