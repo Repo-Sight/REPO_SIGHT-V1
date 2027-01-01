@@ -20,6 +20,7 @@
 // without it that part is skipped. A digest problem never fails the keepalive.
 import { getSupabase } from "./_lib/supabase.js";
 import { runDigestTick } from "./_lib/digest.js";
+import { PRIVATE_WINDOW_DAYS } from "./_lib/plans.js";
 
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -44,6 +45,9 @@ export default async function handler(req, res) {
     try {
       const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       await supabase.from("usage_daily").delete().lt("day", cutoff);
+      // Private-repo places free up 30 days after the last scan (api/_lib/plans.js).
+      const slotCutoff = new Date(Date.now() - PRIVATE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+      await supabase.from("private_repo_slots").delete().lt("last_scan_at", slotCutoff);
     } catch (_) {
       /* best-effort */
     }
