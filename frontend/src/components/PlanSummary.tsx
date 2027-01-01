@@ -57,6 +57,7 @@ export function PlanSummary() {
         </li>
         <li>Full reports kept: {lim.fullReportsKept}</li>
         <li>Repositories with email alerts: {lim.watches}</li>
+        <li>Private repositories: {lim.privateRepos ? `${lim.privateRepos} in any 30 days` : "none"}</li>
       </ul>
       <p className="mt-1 text-sm">
         {counted ? "Daily counts reset at 00:00 UTC. " : ""}
