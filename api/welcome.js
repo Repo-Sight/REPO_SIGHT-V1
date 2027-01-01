@@ -92,7 +92,7 @@ export function buildWelcomeEmail(login) {
     "What you can do with it:",
     "",
     "- Scan a public repository: paste its GitHub URL on the home page, or analyse a single file.",
-    "- Scan a private repository: install the REPO-SIGHT GitHub App on the one repository you choose. REPO-SIGHT reads that repository only for the scan and never runs its code.",
+    "- Scan a private repository (Developer and Pro plans): install the REPO-SIGHT GitHub App on the one repository you choose. REPO-SIGHT reads that repository only for the scan and never runs its code.",
     "- Keep a short history of your last five scans and see how your score changes between them.",
     "",
     `Start here: ${SITE_URL}`,
@@ -118,7 +118,7 @@ export function buildWelcomeEmail(login) {
 <p ${p}>What you can do with it:</p>
 <ul style="margin:0 0 16px;padding-left:20px;font-size:15px;line-height:1.6;color:#1f2933;">
 <li ${li}>Scan a public repository: paste its GitHub URL on the home page, or analyse a single file.</li>
-<li ${li}>Scan a private repository: install the REPO-SIGHT GitHub App on the one repository you choose. REPO-SIGHT reads that repository only for the scan and never runs its code.</li>
+<li ${li}>Scan a private repository (Developer and Pro plans): install the REPO-SIGHT GitHub App on the one repository you choose. REPO-SIGHT reads that repository only for the scan and never runs its code.</li>
 <li ${li}>Keep a short history of your last five scans and see how your score changes between them.</li>
 </ul>
 <p ${p}><a href="${SITE_URL}" style="color:#1f4fbf;font-weight:600;">Open REPO-SIGHT</a></p>
