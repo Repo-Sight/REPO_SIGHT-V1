@@ -14,8 +14,8 @@ function alreadyClicked(): boolean {
 }
 
 /**
- * "Notify me about Pro": a free demand test (V3 plan, section 10). One click is counted; no email
- * address is collected and nothing is charged. Everything free today stays free.
+- "Notify me about Pro": a free demand test (V3 plan, section 10). One click is counted; no email
+ * address is collected and nothing is charged. Public-repository metrics stay free.
  */
 export function ProInterest() {
   const { user } = useAuth();
