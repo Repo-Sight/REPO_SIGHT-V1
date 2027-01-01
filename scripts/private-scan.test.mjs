@@ -54,6 +54,10 @@ let eventRows = [];                 // rows POSTed to the Phase 0 events table
 let historyRows = [];               // rows upserted into public.scan_history
 let historyStatus = 201;            // status the fake scan_history endpoint answers with
 const repoLatestRows = new Map();   // repo_key -> row (fake public.repo_latest)
+let userPlanRow = null;             // fake public.user_plans row (null = Free)
+let slotClaims = [];                // args of every claim_private_repo call
+let slotDeletes = [];               // query strings of private_repo_slots DELETEs
+let slotAnswer = { status: 200, body: [{ allowed: true, added: true }] };
 let ghMeta = { status: 200, body: { private: true, default_branch: "trunk" }, headers: {} };
 let server;
 let tarballGz;
@@ -154,6 +158,15 @@ function fakeSupabase() {
         historyRows.push(...(Array.isArray(parsed) ? parsed : [parsed]));
         return send(201);
       }
+      if (url.pathname === "/rest/v1/user_plans") return send(200, userPlanRow ? [userPlanRow] : []);
+      if (url.pathname === "/rest/v1/rpc/claim_private_repo") {
+        slotClaims.push(JSON.parse(body || "{}"));
+        return send(slotAnswer.status, slotAnswer.body);
+      }
+      if (url.pathname === "/rest/v1/private_repo_slots" && req.method === "DELETE") {
+        slotDeletes.push(decodeURIComponent(url.search));
+        return send(204);
+      }
       if (url.pathname === "/rest/v1/user_scans") {
         if (req.method === "GET") return send(200, userScanRows);
         return send(req.method === "DELETE" ? 204 : 201);
@@ -229,6 +242,10 @@ const reset = () => {
   historyStatus = 201;
   repoLatestRows.clear();
   stored.clear();
+  userPlanRow = null;
+  slotClaims = [];
+  slotDeletes = [];
+  slotAnswer = { status: 200, body: [{ allowed: true, added: true }] };
   ghMeta = { status: 200, body: { private: true, default_branch: "trunk" }, headers: {} };
 };
 
@@ -696,4 +713,118 @@ test("a failing history write never fails the scan", async () => {
   assert.equal(res.statusCode, 200, JSON.stringify(res.body));
   assert.equal(historyRows.length, 0);
   assert.ok(res.body.scanId);
+});
+
+// ---------------------------------------------------- private repos are a paid feature
+// The gate is on only while Razorpay checkout is fully configured (and PRIVATE_GATE is not "0").
+const CHECKOUT_ENV = {
+  RAZORPAY_KEY_ID: "rzp_test_abcdefgh123456",
+  RAZORPAY_KEY_SECRET: "test-secret",
+  RAZORPAY_WEBHOOK_SECRET: "test-webhook-secret",
+  RAZORPAY_PLAN_DEVELOPER: "plan_DEVELOPER000001",
+  RAZORPAY_PLAN_PRO: "plan_PRO00000000001",
+};
+async function withCheckoutOpen(extra, fn) {
+  const env = { ...CHECKOUT_ENV, DAILY_LIMITS: "0", ...extra };
+  const before = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, env);
+  try {
+    await fn();
+  } finally {
+    for (const [k, v] of Object.entries(before)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+}
+const ownerHeaders = { authorization: `Bearer ${OWNER_SESSION}`, "x-github-token": OWNER_GH_TOKEN };
+const SECRET_URL = { repoUrl: "https://github.com/acme/secret-repo" };
+const tarballFetched = () => ghCalls.some((c) => c.url.includes("/tarball/"));
+
+test("paid gate: Free is refused before the private code is downloaded or stored", async () => {
+  reset();
+  await withCheckoutOpen({}, async () => {
+    const res = await analyze(SECRET_URL, ownerHeaders);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.code, "upgrade_required");
+    assert.equal(res.body.upgradeTo, "developer");
+    assert.equal(tarballFetched(), false, "private code must not be downloaded for a refused scan");
+    assert.equal(stored.size, 0);
+    assert.equal(slotClaims.length, 0, "Free has no places, so the database is not asked");
+    assert.equal(JSON.stringify(res.body).includes(OWNER_GH_TOKEN), false);
+  });
+});
+
+test("paid gate: a PUBLIC repo scanned with a token stays free", async () => {
+  reset();
+  ghMeta = { status: 200, body: { private: false, default_branch: "trunk" }, headers: {} };
+  await withCheckoutOpen({}, async () => {
+    const res = await analyze(SECRET_URL, ownerHeaders);
+    assert.equal(res.statusCode, 200);
+    assert.equal(slotClaims.length, 0);
+  });
+});
+
+test("paid gate: Developer scans a private repo and takes one place", async () => {
+  reset();
+  userPlanRow = { plan: "developer", status: "active", current_period_end: null };
+  await withCheckoutOpen({}, async () => {
+    assert.equal((await analyze(SECRET_URL, ownerHeaders)).statusCode, 200);
+    assert.deepEqual(slotClaims, [{ p_user_id: "user-owner", p_repo_key: "acme/secret-repo", p_limit: 5 }]);
+    assert.equal(slotDeletes.length, 0, "a successful scan keeps its place");
+  });
+});
+
+test("paid gate: at the cap the scan is refused with the reason, and nothing is downloaded", async () => {
+  reset();
+  userPlanRow = { plan: "developer", status: "active", current_period_end: null };
+  slotAnswer = { status: 200, body: [{ allowed: false, added: false }] };
+  await withCheckoutOpen({}, async () => {
+    const res = await analyze(SECRET_URL, ownerHeaders);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.code, "upgrade_required");
+    assert.equal(res.body.upgradeTo, "pro");
+    assert.match(res.body.error, /5 different private repositories in any 30 days/);
+    assert.equal(tarballFetched(), false);
+  });
+});
+
+test("paid gate: a scan that fails gives back the place it took, and only that", async () => {
+  for (const [added, deletes] of [[true, 1], [false, 0]]) {
+    reset();
+    userPlanRow = { plan: "pro", status: "active", current_period_end: null };
+    slotAnswer = { status: 200, body: [{ allowed: true, added }] };
+    ghMeta = { status: 200, body: { private: true, default_branch: "missing-branch" }, headers: {} };
+    await withCheckoutOpen({}, async () => {
+      const res = await analyze(SECRET_URL, ownerHeaders);
+      assert.ok(res.statusCode >= 400, `expected a failure, got ${res.statusCode}`);
+      assert.equal(slotDeletes.length, deletes, `added=${added}`);
+      if (deletes) assert.match(slotDeletes[0], /user_id=eq\.user-owner&repo_key=eq\.acme\/secret-repo/);
+    });
+  }
+});
+
+test("paid gate: a broken slot table never locks a paying user out", async () => {
+  reset();
+  userPlanRow = { plan: "developer", status: "active", current_period_end: null };
+  slotAnswer = { status: 404, body: { code: "PGRST202", message: "function not found" } };
+  const orig = console.error;
+  console.error = () => {};
+  try {
+    await withCheckoutOpen({}, async () => {
+      assert.equal((await analyze(SECRET_URL, ownerHeaders)).statusCode, 200);
+    });
+  } finally {
+    console.error = orig;
+  }
+});
+
+test("paid gate: off while checkout is closed, and off with PRIVATE_GATE=0", async () => {
+  reset();
+  assert.equal((await analyze(SECRET_URL, ownerHeaders)).statusCode, 200, "nothing to buy yet: Free still scans private repos");
+  reset();
+  await withCheckoutOpen({ PRIVATE_GATE: "0" }, async () => {
+    assert.equal((await analyze(SECRET_URL, ownerHeaders)).statusCode, 200);
+    assert.equal(slotClaims.length, 0);
+  });
 });
