@@ -122,11 +122,11 @@ function SignedOut({
             <li>Your last 5 scans, saved</li>
             <li>What changed since your previous scan of the same repo</li>
             <li>AI explanations of findings</li>
-            <li>Private repo scans (these always need a GitHub sign-in)</li>
           </ul>
+          <p className="text-sm">Private repo scans come with the Developer and Pro plans.</p>
         </>
       ) : (
-        <p className="text-sm">Welcome back. Sign in with GitHub to see your last 5 scans and scan private repos.</p>
+        <p className="text-sm">Welcome back. Sign in with GitHub to see your saved scans.</p>
       )}
       <button type="button" className="rs-btn w-full" onClick={() => void onGithub()} disabled={busy}>
         {busy ? "Opening GitHub…" : signup ? "Sign up with GitHub" : "Sign in with GitHub"}
