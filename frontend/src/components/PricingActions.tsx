@@ -12,9 +12,10 @@ import { Html } from "./OSWindow";
 const KEY = (plan: PaidPlan) => `rs_pricing_interest_${plan}`;
 
 type PlanCard = (typeof catalog)[number];
-type LimitKey = "scansPerDay" | "explainsPerDay" | "fullReportsKept" | "watches";
+type LimitKey = "scansPerDay" | "explainsPerDay" | "fullReportsKept" | "watches" | "privateRepos";
 
 const LIMITS: [LimitKey, string][] = [
+  ["privateRepos", "Private repos, any 30 days"],
   ["scansPerDay", "Scans a day"],
   ["explainsPerDay", "AI explanations a day"],
   ["fullReportsKept", "Full reports kept"],
@@ -179,7 +180,7 @@ export function PricingActions() {
         <CheckoutSummary
           plan={reviewCard.name}
           priceInr={reviewCard.priceInr}
-          features={LIMITS.map(([key, label]) => [label, reviewCard[key]])}
+          features={LIMITS.map(([key, label]) => [label, reviewCard[key] || "None"])}
           switching={info?.plan === "developer" || info?.plan === "pro"}
           testMode={info?.testMode === true}
           oneTime={info?.oneTime === true}
@@ -205,7 +206,7 @@ export function PricingActions() {
               {LIMITS.map(([key, label]) => (
                 <div key={key}>
                   <dt>{label}</dt>
-                  <dd>{card[key]}</dd>
+                  <dd>{card[key] || "None"}</dd>
                 </div>
               ))}
             </dl>
