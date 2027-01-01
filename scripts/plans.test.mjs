@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   PLANS, PLAN_ORDER, effectivePlan, enforceDailyLimit, handlePlan, nextPlan, nextResetAt,
-  releaseUsage, shouldRefund, usageSubject,
+  releaseUsage, shouldRefund, usageSubject, PRIVATE_WINDOW_DAYS,
 } from "../api/_lib/plans.js";
 
 const USER = { id: "11111111-1111-4111-8111-111111111111", email: "me@example.com" };
@@ -53,10 +53,13 @@ test("the plan numbers are the agreed ones: monthly price, scans per day, and ev
   assert.deepEqual(PLAN_ORDER, ["free", "developer", "pro"]);
   assert.deepEqual(PLAN_ORDER.map((p) => PLANS[p].priceMonthlyInr), [0, 199, 499]);
   assert.deepEqual(PLAN_ORDER.map((p) => PLANS[p].scansPerDay), [1, 5, 25]);
-  for (const key of ["scansPerDay", "explainsPerDay", "fullReportsKept", "watches", "priceMonthlyInr"]) {
+  for (const key of ["scansPerDay", "explainsPerDay", "fullReportsKept", "watches", "privateRepos", "priceMonthlyInr"]) {
     const v = PLAN_ORDER.map((p) => PLANS[p][key]);
     assert.deepEqual([...v].sort((a, b) => a - b), v, `${key} must not go down from one plan to the next`);
   }
+  // Private repositories are paid only.
+  assert.deepEqual(PLAN_ORDER.map((p) => PLANS[p].privateRepos), [0, 5, 25]);
+  assert.equal(PLANS.anonymous.privateRepos, 0);
   // Free keeps what V2 users already have: the last five full reports.
   assert.equal(PLANS.free.fullReportsKept, 5);
   // Monthly only: no annual price anywhere.
@@ -286,7 +289,7 @@ test("the pricing page shows exactly the numbers in plans.js", () => {
     const plan = PLANS[card.id];
     assert.equal(card.name, plan.label);
     assert.equal(card.priceInr, plan.priceMonthlyInr, `${card.id} price out of date`);
-    for (const key of ["scansPerDay", "explainsPerDay", "fullReportsKept", "watches"]) {
+    for (const key of ["scansPerDay", "explainsPerDay", "fullReportsKept", "watches", "privateRepos"]) {
       assert.equal(card[key], plan[key], `${card.id} ${key} out of date`);
     }
   }
@@ -311,21 +314,28 @@ test("GET /api/scans/plan says whether the daily limits are enforced (false only
   }
 });
 
-test("each plan's limits reach the browser and the page: Upgrade button, usage meter, explain upgrade link, plan box", () => {
+test("each plan's limits reach the browser and the page: usage meter, explain upgrade link, plan box; no header button", () => {
   const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-  // The header button is mounted in the taskbar, links to the plans, and is hidden on Pro.
-  assert.match(read("frontend/src/components/Taskbar.tsx"), /<UpgradeButton \/>/);
-  const btn = read("frontend/src/components/UpgradeButton.tsx");
-  assert.match(btn, /href="\/pricing\.html"/);
-  assert.match(btn, /upgradeTarget\(plan\)/);
-  assert.match(btn, /if \(!target\) return null;/);
+  // Subscriptions live on the pricing page only: no Upgrade button in the taskbar.
+  assert.doesNotMatch(read("frontend/src/components/Taskbar.tsx"), /UpgradeButton/);
   // The meter and the explain message offer the upgrade; the plan box lists every limit.
   assert.match(read("frontend/src/components/Scanner.tsx"), /<QuotaNote refresh=\{quotaTick\} \/>/);
   assert.match(read("frontend/src/components/ReportView.tsx"), /err\.code === "quota_exceeded"/);
   assert.match(read("frontend/src/lib/api.ts"), /new ApiError\(message, res\.status, typeof data\.code === "string" \? data\.code : undefined\)/);
   const box = read("frontend/src/components/PlanSummary.tsx");
-  for (const key of ["scansPerDay", "explainsPerDay", "fullReportsKept", "watches"]) assert.match(box, new RegExp(`lim\\.${key}`));
+  for (const key of ["scansPerDay", "explainsPerDay", "fullReportsKept", "watches", "privateRepos"]) assert.match(box, new RegExp(`lim\\.${key}`));
   // A checkout or cancel refreshes them.
   const billing = read("frontend/src/lib/billing.ts");
   assert.ok((billing.match(/notifyPlanChanged\(\)/g) ?? []).length >= 3, "checkout (active, pending) and cancel signal a plan change");
+});
+
+test("the private-repo migration is locked to the server, matches the 30-day window, and is in the combined file", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/20261231_private_repo_slots.sql", import.meta.url), "utf8");
+  assert.match(sql, /alter table public\.private_repo_slots enable row level security/);
+  assert.match(sql, /revoke all on function public\.claim_private_repo[^;]*from public, anon, authenticated/);
+  assert.match(sql, /pg_advisory_xact_lock/, "parallel claims must not pass the limit together");
+  assert.match(sql, new RegExp(`interval '${PRIVATE_WINDOW_DAYS} days'`));
+  assert.equal(/create policy/i.test(sql), false);
+  const combined = readFileSync(new URL("../supabase/migrations/v3-migrations-combined.sql", import.meta.url), "utf8");
+  assert.ok(combined.includes(sql), "combined file carries the same SQL");
 });
