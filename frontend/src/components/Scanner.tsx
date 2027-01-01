@@ -32,7 +32,8 @@ export function Scanner() {
     return () => window.clearInterval(id);
   }, [busy]);
   const [error, setError] = useState<string | null>(null);
-  const [quotaHit, setQuotaHit] = useState(false);
+  // Link to the plans, shown under an error that a paid plan would solve. null = no link.
+  const [upsell, setUpsell] = useState<string | null>(null);
   const [quotaTick, setQuotaTick] = useState(0);
   const [privateScan, setPrivateScan] = useState(false);
   const [reconnect, setReconnect] = useState(false);
@@ -50,7 +51,7 @@ export function Scanner() {
       return;
     }
     setError(null);
-    setQuotaHit(false);
+    setUpsell(null);
     setFilename(file.name);
     setContent(await file.text());
   }
@@ -59,7 +60,7 @@ export function Scanner() {
     e.preventDefault();
     if (busy) return;
     setError(null);
-    setQuotaHit(false);
+    setUpsell(null);
     setReconnect(false);
 
     if (mode === "repo") {
@@ -99,7 +100,8 @@ export function Scanner() {
         navigate({ pathname: "/", search: `?scan=${encodeURIComponent(scanId)}` });
     } catch (err) {
       if (err instanceof ApiError && err.code === "github_reauth") setReconnect(true);
-      setQuotaHit(err instanceof ApiError && err.code === "quota_exceeded");
+      const code = err instanceof ApiError ? err.code : undefined;
+      setUpsell(code === "quota_exceeded" ? "Upgrade for more scans" : code === "upgrade_required" ? "See paid plans" : null);
       setQuotaTick((n) => n + 1);
       setError(err instanceof ApiError ? err.message : "Analysis failed. Please try again.");
       setBusy(false);
@@ -143,11 +145,11 @@ export function Scanner() {
                 disabled={busy}
                 className="h-4 w-4 rounded-md border border-line"
               />
-              Private repo (uses your GitHub sign-in; the token is never stored)
+              Private repo (paid plans; uses your GitHub sign-in, the token is never stored)
             </label>
           ) : (
             <p className="font-mono text-xs text-ink/70">
-              Private repo? A GitHub account is required:{" "}
+              Private repo? You need a paid plan and a GitHub account:{" "}
               <button type="button" className="font-bold underline" onClick={() => openAccount("signin")}>
                 Sign in
               </button>{" "}
@@ -217,7 +219,7 @@ export function Scanner() {
         >
           Try a demo report
         </button>
-         <p className="font-mono text-xs text-ink/70">Free. Sign-in is optional for public repos and required for private ones. Your code is never executed.</p>
+         <p className="font-mono text-xs text-ink/70">Free for public repos, no sign-in needed. Private repos need a paid plan. Your code is never executed.</p>
       </div>
 
       <QuotaNote refresh={quotaTick} />
@@ -234,9 +236,9 @@ export function Scanner() {
           {error}
         </p>
       ) : null}
-      {quotaHit ? (
+      {upsell ? (
         <a href="/pricing.html" className="rs-btn">
-          Upgrade for more scans
+          {upsell}
         </a>
       ) : null}
       {reconnect ? (
