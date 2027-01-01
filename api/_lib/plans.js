@@ -8,8 +8,11 @@
 // Hobby allows 12 functions per deployment and 11 are in use.
 //
 // Rules:
-//   * Everything that is free today stays free. Plans change only HOW MUCH: scans per day, AI
+//   * Every metric is free on public repositories. Scanning a PRIVATE repository is a paid feature
+//     (admitPrivateRepo below). Otherwise plans change only HOW MUCH: scans per day, AI
 //     explanations per day, full reports kept, watched repositories.
+//   * The private-repo gate is on only while checkout is open, so nobody is refused something they
+//     cannot buy. PRIVATE_GATE=0 keeps it off (use it in Production during a notice period).
 //   * Monthly billing only. There is no annual price anywhere.
 //   * DAILY_LIMITS=0 in the environment turns the daily limits off (plans still decide history and watches).
 //     Use it in Production until checkout is live, and as an emergency off switch.
@@ -26,10 +29,10 @@ export const PLAN_ORDER = ["free", "developer", "pro"];
 
 export const PLANS = {
   // Not a plan anyone buys: the limits for a visitor who is not signed in.
-  anonymous: { label: "Signed out", priceMonthlyInr: 0, scansPerDay: 1, explainsPerDay: 0, fullReportsKept: 0, watches: 0 },
-  free:      { label: "Free",      priceMonthlyInr: 0,     scansPerDay: 1,  explainsPerDay: 5,  fullReportsKept: 5,  watches: 1 },
-  developer: { label: "Developer", priceMonthlyInr: 199,   scansPerDay: 5,  explainsPerDay: 15, fullReportsKept: 25, watches: 5 },
-  pro:       { label: "Pro",       priceMonthlyInr: 499,  scansPerDay: 25, explainsPerDay: 50, fullReportsKept: 25, watches: 15 },
+  anonymous: { label: "Signed out", priceMonthlyInr: 0, scansPerDay: 1, explainsPerDay: 0, fullReportsKept: 0, watches: 0, privateRepos: 0 },
+  free:      { label: "Free",      priceMonthlyInr: 0,     scansPerDay: 1,  explainsPerDay: 5,  fullReportsKept: 5,  watches: 1,  privateRepos: 0 },
+  developer: { label: "Developer", priceMonthlyInr: 199,   scansPerDay: 5,  explainsPerDay: 15, fullReportsKept: 25, watches: 5,  privateRepos: 5 },
+  pro:       { label: "Pro",       priceMonthlyInr: 499,  scansPerDay: 25, explainsPerDay: 50, fullReportsKept: 25, watches: 15, privateRepos: 25 },
 };
 
 // A subscription in one of these states still gets its plan. past_due is the billing provider
@@ -160,6 +163,71 @@ export async function enforceDailyLimit({ req, res, supabase, user, kind }) {
   res.setHeader?.("X-Quota-Limit", String(limit));
   if (r.used !== null) res.setHeader?.("X-Quota-Used", String(r.used));
   return { ok: true, subject, kind, plan, limits, used: r.used, tracked: r.tracked };
+}
+
+// ---- Private repositories (paid plans) --------------------------------------------------------------
+
+// privateRepos = how many DIFFERENT private repositories a plan can scan in this many days. Scanning
+// the same one again takes no extra place. The SQL function claim_private_repo holds the same number.
+export const PRIVATE_WINDOW_DAYS = 30;
+
+export function privateGateOn(env = process.env) {
+  return env.PRIVATE_GATE !== "0" && razorpayConfig(env).enabled;
+}
+
+const noRelease = async () => {};
+
+function refusePrivate(plan, error) {
+  return { ok: false, status: 403, body: { code: "upgrade_required", plan, upgradeTo: nextPlan(plan), error } };
+}
+
+/**
+- May this signed-in user scan this private repository? Call it after GitHub has said the repo is
+- private and before downloading it.
+- Returns { ok: true, release } (call release() if the scan then fails: it gives back a place that
+- this call newly took), or { ok: false, status, body }.
+- Fails open for a paid plan when the slot table cannot be used, like the daily meter.
+ */
+export async function admitPrivateRepo({ supabase, userId, plan, repo, env = process.env }) {
+  if (!privateGateOn(env)) return { ok: true, release: noRelease };
+
+  const limit = PLANS[plan]?.privateRepos ?? 0;
+  if (!limit) {
+    return refusePrivate(plan, "Private repository scans are on the Developer and Pro plans. Public repositories stay free.");
+  }
+
+  let row;
+  try {
+    const { data, error } = await supabase.rpc("claim_private_repo", { p_user_id: userId, p_repo_key: repo, p_limit: limit });
+    if (error) throw error;
+    row = Array.isArray(data) ? data[0] : data;
+    if (!row || typeof row.allowed !== "boolean") throw new Error("unexpected claim_private_repo result");
+  } catch (err) {
+    console.error("private repo limit unavailable, allowing the scan:", err?.message ?? err?.code ?? "unknown");
+    return { ok: true, release: noRelease };
+  }
+
+  if (!row.allowed) {
+    const up = nextPlan(plan);
+    const hint = up ? ` ${PLANS[up].label} covers ${PLANS[up].privateRepos}.` : "";
+    return refusePrivate(
+      plan,
+      `${PLANS[plan].label} covers ${limit} different private repositories in any ${PRIVATE_WINDOW_DAYS} days. ` +
+        `A place frees up ${PRIVATE_WINDOW_DAYS} days after a repository's last scan.${hint}`
+    );
+  }
+
+  if (!row.added) return { ok: true, release: noRelease };
+  return {
+    ok: true,
+    release: async () => {
+      try {
+        await supabase.from("private_repo_slots").delete().eq("user_id", userId).eq("repo_key", repo);
+      } catch (_) {
+        /* the place frees itself after the window; never fail a response over it */
+      }
+    },
+  };
 }
 
 /** The paid subscription a signed-in user has, for the plan box ("renews / ends on ..."). null for Free or on any error. */
