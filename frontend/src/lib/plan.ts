@@ -10,6 +10,8 @@ export interface PlanLimits {
   explainsPerDay: number;
   fullReportsKept: number;
   watches: number;
+  /** Different private repositories scannable in any 30 days. Missing on older servers. */
+  privateRepos?: number;
 }
 
 /** GET /api/scans/plan: the caller's plan, what was used today (UTC day) and the price list. Billing is monthly only. */
