@@ -181,7 +181,7 @@ export function buildDigestEmail({ login, token, regressions, digest, watchCount
   // Free demand test for a paid plan (V3 plan, section 10): one link, only in the weekly digest, never in a
   // regression alert. The click is counted by /?pro=digest (api/event.js "pro_interest"); no address is collected.
   const proUrl = `${SITE_URL}?pro=digest`;
-  const proText = "Would you pay for extras such as long score history or scheduled rescans of private repositories? Everything free today stays free. One click tells me it is worth building:";
+  const proText = "Would you pay for extras such as long score history or scheduled rescans of private repositories? Public repository scans stay free. One click tells me it is worth building:";
   const hasDigest = Array.isArray(digest) && digest.length > 0;
   if (hasDigest) lines.push(proText, proUrl, "");
   lines.push(why, "", `Stop all of these emails in one click: ${stop}`, `Or sign in at ${SITE_URL} and switch a single repository off. Questions? Reply to this email.`, "", "Ronak Arora", "REPO-SIGHT", SITE_URL);
