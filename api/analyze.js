@@ -25,7 +25,7 @@ import { getSupabase, getUserFromRequest, recordUserScan } from "./_lib/supabase
 import { recordEvent, repoKey } from "./_lib/events.js";
 import { recordRepoLatest } from "./_lib/repoLatest.js";
 import { recordScanHistory } from "./_lib/scanHistory.js";
-import { enforceDailyLimit, releaseUsage, shouldRefund } from "./_lib/plans.js";
+import { admitPrivateRepo, enforceDailyLimit, releaseUsage, shouldRefund } from "./_lib/plans.js";
 import { ENGINE_VERSION } from "./_lib/engineVersion.js";
 import {
   parseGithubUrl,
@@ -105,22 +105,29 @@ async function cleanStaleTmpDirs() {
 //               then the authenticated tarball of the default branch.
 // Returns { branch, isPrivate, commit } or null when the public path finds nothing. `commit` is
 // the full commit id the tarball was cut from (read from the tar header), or null.
-async function fetchSource({ parsed, srcDir, githubToken, signal }) {
+// For a private repo, `admitPrivate` decides before the download whether this user's plan allows it;
+// a refusal returns { refused: { status, body } } and nothing is downloaded.
+async function fetchSource({ parsed, srcDir, githubToken, signal, admitPrivate }) {
   const info = {};
   if (!githubToken) {
     const branch = await downloadPublicAndExtract(parsed.owner, parsed.repo, srcDir, signal, info);
     return branch ? { branch, isPrivate: false, commit: info.commit ?? null } : null;
   }
   const meta = await fetchRepoMeta(parsed.owner, parsed.repo, githubToken, signal);
+  if (meta.isPrivate && admitPrivate) {
+    const admission = await admitPrivate();
+    if (!admission.ok) return { refused: { status: admission.status, body: admission.body } };
+  }
   await downloadAuthedAndExtract(parsed.owner, parsed.repo, meta.defaultBranch, githubToken, srcDir, signal, info);
   return { branch: meta.defaultBranch, isPrivate: meta.isPrivate, commit: info.commit ?? null };
 }
 
 async function runPipeline({
   parsed, srcDir, reportPath, scanId, supabase, user, coverageReport, githubToken, signal, startedAt,
-  overallMs = OVERALL_TIMEOUT_MS, emitEvent = true,
+  overallMs = OVERALL_TIMEOUT_MS, emitEvent = true, admitPrivate,
 }) {
-  const source = await fetchSource({ parsed, srcDir, githubToken, signal });
+  const source = await fetchSource({ parsed, srcDir, githubToken, signal, admitPrivate });
+  if (source?.refused) return source.refused;
 
   if (!source) {
     return {
@@ -128,7 +135,7 @@ async function runPipeline({
       body: {
         error: `Could not find "${parsed.owner}/${parsed.repo}" on GitHub. ` +
                "Make sure the repo exists and is public, " +
-               "or sign in with GitHub to scan a private repo.",
+               "or, for a private repo, sign in with GitHub and tick \"Private repo\" (paid plans).",
       },
     };
   }
@@ -426,6 +433,8 @@ export default async function handler(req, res) {
   const controller = new AbortController();
   let pipelinePromise = null;
   let quota = null;
+  // Set by admitPrivate when this request takes a new private-repo place; given back if the scan fails.
+  let releasePrivate = async () => {};
 
   try {
     const supabase = getSupabase();
@@ -451,18 +460,28 @@ export default async function handler(req, res) {
 
     const coverageReport = req.body?.coverageReport;
 
+    const admitPrivate = async () => {
+      const admission = await admitPrivateRepo({
+        supabase, userId: user.id, plan: quota.plan, repo: repoKey(parsed.owner, parsed.repo),
+      });
+      if (admission.ok) releasePrivate = admission.release;
+      return admission;
+    };
+
     const startedAt = Date.now();
     pipelinePromise = runPipeline({
       parsed, srcDir, reportPath, scanId, supabase, user, coverageReport, githubToken,
-      signal: controller.signal, startedAt,
+      signal: controller.signal, startedAt, admitPrivate,
     });
     const result = await withDeadline(pipelinePromise, OVERALL_TIMEOUT_MS, controller);
     if (shouldRefund(result.status)) await releaseUsage(supabase, quota);
+    if (result.status >= 400) await releasePrivate();
     res.status(result.status).json(result.body);
   } catch (err) {
     console.error("Analyze error:", err);
     const { status, body } = classifyError(err);
     if (quota?.ok && shouldRefund(status)) await releaseUsage(getSupabase(), quota);
+    await releasePrivate();
     res.status(status).json(body);
   } finally {
     // If the deadline fired, the pipeline is still tearing down. Give it a
