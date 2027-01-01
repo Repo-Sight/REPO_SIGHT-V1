@@ -1,6 +1,6 @@
 # REPO-SIGHT
 
-Free static code analysis for C, C++, Python, Java, TypeScript, JavaScript, C#, Go and PHP. Paste a public GitHub URL and get a graded health report: size, structure, complexity, duplication, security hotspots and rule violations. Sign-in is optional for public repositories and required for private ones.
+Free static code analysis for C, C++, Python, Java, TypeScript, JavaScript, C#, Go and PHP. Paste a public GitHub URL and get a graded health report: size, structure, complexity, duplication, security hotspots and rule violations. Public repositories are free and need no sign-in; private ones need a paid plan and a GitHub sign-in.
 
 Live site: https://www.repo-sight.com/
 
@@ -24,7 +24,7 @@ The Action (`action.yml`, `action/`) scans the pull request head and its base on
 
 ## Paid plans
 
-Free, Developer (₹199 a month) and Pro (₹499 a month) differ only in how much you can do each day: scans, AI explanations, full reports kept and repositories with email alerts. Everything that is free stays free; billing is monthly only. The limits, the provider-neutral billing core and Razorpay checkout are built (`api/_lib/plans.js`, `api/_lib/billing.js`, `api/_lib/razorpay.js`); checkout opens only when the Razorpay environment variables are set. Daily limits are off in Production while `DAILY_LIMITS=0`. See `docs/plans.md`.
+Free, Developer (₹199 a month) and Pro (₹499 a month) differ in private repository scans (paid only: 5 different repositories in any 30 days on Developer, 25 on Pro) and in the limits: scans, AI explanations, full reports kept and repositories with email alerts. Every metric is free on public repositories; billing is monthly only. The private-repository gate is on only while checkout is open, and `PRIVATE_GATE=0` keeps it off. The limits, the provider-neutral billing core and Razorpay checkout are built (`api/_lib/plans.js`, `api/_lib/billing.js`, `api/_lib/razorpay.js`); checkout opens only when the Razorpay environment variables are set. Daily limits are off in Production while `DAILY_LIMITS=0`. See `docs/plans.md`.
 
 
 ## Repository layout
